@@ -1,0 +1,78 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\OrderStatus;
+use App\Enums\OrderType;
+use App\Enums\PaymentStatus;
+use App\Models\Concerns\BelongsToEstablishment;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Order extends Model
+{
+    use BelongsToEstablishment, HasFactory;
+
+    protected $fillable = [
+        'establishment_id', 'number', 'dining_table_id', 'user_id', 'cash_session_id', 'type', 'status',
+        'payment_status', 'customer_name', 'guests', 'subtotal', 'discount', 'tax_amount', 'total',
+        'amount_paid', 'notes', 'closed_at',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'type' => OrderType::class,
+            'status' => OrderStatus::class,
+            'payment_status' => PaymentStatus::class,
+            'subtotal' => 'decimal:2',
+            'discount' => 'decimal:2',
+            'tax_amount' => 'decimal:2',
+            'total' => 'decimal:2',
+            'amount_paid' => 'decimal:2',
+            'closed_at' => 'datetime',
+        ];
+    }
+
+    public function items(): HasMany
+    {
+        return $this->hasMany(OrderItem::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
+    public function table(): BelongsTo
+    {
+        return $this->belongsTo(DiningTable::class, 'dining_table_id');
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function cashSession(): BelongsTo
+    {
+        return $this->belongsTo(CashSession::class);
+    }
+
+    public function reference(): string
+    {
+        return 'CMD-'.str_pad((string) $this->number, 6, '0', STR_PAD_LEFT);
+    }
+
+    public function balance(): float
+    {
+        return max(0, round((float) $this->total - (float) $this->amount_paid, 2));
+    }
+
+    public function isOpen(): bool
+    {
+        return $this->status === OrderStatus::Open;
+    }
+}

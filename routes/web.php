@@ -1,0 +1,68 @@
+<?php
+
+use App\Http\Controllers\PrintController;
+use App\Livewire\Actions\Logout;
+use App\Livewire\Admin;
+use App\Livewire\Manager;
+use App\Livewire\Pos;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/', function () {
+    return auth()->check() ? redirect(auth()->user()->homeRoute()) : view('welcome');
+})->name('home');
+
+Route::middleware(['auth', 'active'])->group(function () {
+    Route::get('dashboard', fn () => redirect(auth()->user()->homeRoute()))->name('dashboard');
+    Route::view('profil', 'profile')->name('profile');
+
+    Route::post('deconnexion', function (Logout $logout) {
+        $logout();
+
+        return redirect('/');
+    })->name('logout');
+
+    // Caisse : caissiers, gérants et administrateurs.
+    Route::middleware('role:cashier')->group(function () {
+        Route::livewire('caisse', Pos\Terminal::class)->name('pos');
+        Route::livewire('caisse/session', Pos\CashRegister::class)->name('pos.session');
+        Route::livewire('caisse/commandes', Pos\MyOrders::class)->name('pos.orders');
+    });
+
+    // Portail gérant (les administrateurs y ont aussi accès).
+    Route::middleware('role:manager')->prefix('gerant')->name('manager.')->group(function () {
+        Route::livewire('/', Manager\Dashboard::class)->name('dashboard');
+        Route::livewire('ventes', Manager\Sales::class)->name('sales');
+        Route::livewire('ventes/{order}', Manager\OrderShow::class)->name('orders.show');
+        Route::livewire('paiements', Manager\Payments::class)->name('payments');
+        Route::livewire('inventaire', Manager\Inventory::class)->name('inventory');
+        Route::livewire('mouvements', Manager\StockMovements::class)->name('movements');
+        Route::livewire('categories', Manager\Categories::class)->name('categories');
+        Route::livewire('espace', Manager\Floor::class)->name('floor');
+        Route::livewire('personnel', Manager\Staff::class)->name('staff');
+        Route::livewire('clotures', Manager\CashSessions::class)->name('cash-sessions');
+        Route::livewire('rapports', Manager\Reports::class)->name('reports');
+    });
+
+    // Administration de l'établissement.
+    Route::middleware('role:admin')->prefix('admin')->name('admin.')->group(function () {
+        Route::livewire('etablissement', Admin\EstablishmentSettings::class)->name('establishment');
+    });
+
+    // Documents imprimables (ticket 58/80 mm ou A4 : ?format=58|80|a4).
+    Route::prefix('imprimer')->name('print.')->controller(PrintController::class)->group(function () {
+        Route::get('recu/{order}', 'receipt')->name('receipt');
+        Route::get('commande/{order}', 'order')->name('order');
+        Route::get('paiement/{payment}', 'payment')->name('payment');
+        Route::get('cloture/{cashSession}', 'cashSession')->name('cash-session');
+
+        Route::middleware('role:manager')->group(function () {
+            Route::get('ventes', 'sales')->name('sales');
+            Route::get('paiements', 'payments')->name('payments');
+            Route::get('inventaire', 'inventory')->name('inventory');
+            Route::get('mouvements', 'movements')->name('movements');
+            Route::get('statistiques', 'stats')->name('stats');
+        });
+    });
+});
+
+require __DIR__.'/auth.php';

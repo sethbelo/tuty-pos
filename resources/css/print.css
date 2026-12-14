@@ -1,0 +1,44 @@
+/* Styles d'impression TUTY POS : ticket 58 mm, 80 mm et A4 */
+:root { --paper-width: 80mm; --font-size: 12px; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #e7e5e4; color: #000; font-family: 'DejaVu Sans Mono', 'Courier New', ui-monospace, monospace; }
+body.fmt-a4 { font-family: 'Inter', 'Helvetica Neue', Arial, sans-serif; }
+.toolbar { position: sticky; top: 0; display: flex; gap: .5rem; align-items: center; justify-content: center; padding: .75rem; background: #1c1917; color: #fff; font-family: system-ui, sans-serif; font-size: 14px; z-index: 10; }
+.toolbar a, .toolbar button { color: #fff; background: #44403c; border: 0; border-radius: .375rem; padding: .4rem .8rem; text-decoration: none; cursor: pointer; font-size: 13px; }
+.toolbar a.active { background: #ea580c; }
+.toolbar button.primary { background: #ea580c; font-weight: 600; }
+.sheet { background: #fff; margin: 1rem auto; padding: 4mm; width: var(--paper-width); font-size: var(--font-size); line-height: 1.35; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+body.fmt-58 { --paper-width: 58mm; --font-size: 10px; }
+body.fmt-80 { --paper-width: 80mm; --font-size: 12px; }
+body.fmt-a4 { --paper-width: 210mm; --font-size: 12px; }
+body.fmt-a4 .sheet { min-height: 297mm; padding: 15mm; }
+.center { text-align: center; }
+.right { text-align: right; }
+.bold { font-weight: 700; }
+.muted { color: #444; }
+.small { font-size: .85em; }
+.big { font-size: 1.35em; }
+.logo { max-width: 60%; max-height: 22mm; display: block; margin: 0 auto 2mm; }
+body.fmt-a4 .logo { margin: 0; max-height: 25mm; max-width: 60mm; }
+.sep { border: 0; border-top: 1px dashed #000; margin: 2mm 0; }
+body.fmt-a4 .sep { border-top: 1px solid #d6d3d1; margin: 5mm 0; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: .6mm 0; vertical-align: top; }
+th { text-align: left; border-bottom: 1px dashed #000; }
+body.fmt-a4 th, body.fmt-a4 td { padding: 2mm 2mm; border-bottom: 1px solid #e7e5e4; }
+body.fmt-a4 th { background: #f5f5f4; border-bottom: 1px solid #a8a29e; }
+.totals td { padding: .4mm 0; }
+.totals .grand td { font-size: 1.2em; font-weight: 700; border-top: 1px dashed #000; padding-top: 1mm; }
+.a4-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10mm; }
+.badge { display: inline-block; padding: .2mm 1.5mm; border: 1px solid #000; border-radius: 1mm; font-size: .85em; }
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; margin: 4mm 0; }
+.kpi { border: 1px solid #d6d3d1; border-radius: 2mm; padding: 3mm; }
+.kpi .v { font-size: 1.4em; font-weight: 700; }
+.brandline { margin-top: 3mm; font-size: .8em; color: #555; }
+@media print {
+    html, body { background: #fff; }
+    .toolbar { display: none !important; }
+    .sheet { margin: 0; box-shadow: none; width: 100%; }
+    body.fmt-58 .sheet, body.fmt-80 .sheet { padding: 0 1mm; }
+    body.fmt-a4 .sheet { padding: 0; min-height: 0; }
+}
