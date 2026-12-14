@@ -1,5 +1,7 @@
 # TUTY POS
 
+[![Tests](https://github.com/sethbelo/tuty-pos/actions/workflows/tests.yml/badge.svg)](https://github.com/sethbelo/tuty-pos/actions/workflows/tests.yml)
+
 Caisse enregistreuse multi-établissement : Laravel 13, Livewire 4, Breeze (Volt), Flux UI, icônes Papicons, Chart.js.
 
 ## Installation
