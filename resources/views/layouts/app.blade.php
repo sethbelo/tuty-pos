@@ -1,6 +1,5 @@
 @php
-    use App\Enums\Permission;
-    use App\Enums\Role;
+    use App\Support\Navigation;
     $user = auth()->user();
     $establishment = $user->establishment;
 
@@ -10,31 +9,10 @@
     $topbar = $user->preference('layout') === 'topbar';
     $fontSize = ['compact' => '15px', 'large' => '17px'][$user->preference('density')] ?? null;
 
-    // Menu principal, partagé entre le menu latéral et la barre supérieure.
-    $nav = [
-        'Caisse' => [
-            ['papi-cutlery', 'pos', 'Prise de commande', ['pos']],
-            ['papi-tasks', 'pos.orders', 'Commandes du jour', ['pos.orders']],
-            ['papi-piggy-bank', 'pos.session', 'Session de caisse', ['pos.session']],
-        ],
-    ];
-    if ($user->hasRole(Role::Manager)) {
-        $nav['Gestion'] = array_values(array_filter([
-            ['papi-pie', 'manager.dashboard', 'Tableau de bord', ['manager.dashboard']],
-            ['papi-list', 'manager.sales', 'Ventes', ['manager.sales', 'manager.orders.*']],
-            ['papi-card', 'manager.payments', 'Paiements', ['manager.payments']],
-            ['papi-archive', 'manager.inventory', 'Inventaire & stock', ['manager.inventory']],
-            ['papi-arrow-right-down', 'manager.movements', 'Mouvements de stock', ['manager.movements']],
-            ['papi-tag', 'manager.categories', 'Catégories', ['manager.categories']],
-            ['papi-chair', 'manager.floor', 'Salles & tables', ['manager.floor']],
-            $user->hasPermission(Permission::StaffManage) ? ['papi-users', 'manager.staff', 'Personnel', ['manager.staff']] : null,
-            ['papi-lock', 'manager.cash-sessions', 'Clôtures de caisse', ['manager.cash-sessions']],
-            $user->hasPermission(Permission::ReportsView) ? ['papi-paper', 'manager.reports', 'Rapports', ['manager.reports']] : null,
-        ]));
-    }
-    $nav['Réglages'] = [
-        ['papi-gears', 'settings', 'Paramètres', ['settings']],
-    ];
+    // Menu principal, partagé entre le menu latéral, la barre supérieure et la recherche.
+    $nav = Navigation::for($user);
+    $currentPage = Navigation::current($user);
+    $cashSession = $user->openCashSession();
 @endphp
 <!DOCTYPE html>
 <html lang="fr" data-accent="{{ $accent }}" @if ($fontSize) style="font-size: {{ $fontSize }}" @endif>
@@ -55,78 +33,48 @@
 </head>
 <body class="min-h-screen bg-white font-sans antialiased dark:bg-zinc-800">
     @if ($topbar)
-        <flux:header container class="border-b border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 print:hidden">
-            <flux:sidebar.toggle class="lg:hidden" icon="bars-2" inset="left" />
-            <a href="{{ route('dashboard') }}" class="me-4 flex items-center text-ink dark:text-white" wire:navigate>
-                <x-app-logo class="h-6 w-auto" />
-            </a>
-            <flux:navbar class="-mb-px max-lg:hidden">
-                @foreach ($nav as $group => $items)
-                    @if (count($items) === 1)
-                        @php [$icon, $route, $label, $active] = $items[0]; @endphp
-                        <flux:navbar.item :icon="$icon" :href="route($route)" :current="request()->routeIs(...$active)" wire:navigate>{{ $label }}</flux:navbar.item>
-                    @else
-                        <flux:dropdown>
-                            <flux:navbar.item icon:trailing="chevron-down" :current="collect($items)->contains(fn ($i) => request()->routeIs(...$i[3]))">{{ $group }}</flux:navbar.item>
-                            <flux:navmenu>
-                                @foreach ($items as [$icon, $route, $label, $active])
-                                    <flux:navmenu.item :icon="$icon" :href="route($route)" wire:navigate>{{ $label }}</flux:navmenu.item>
-                                @endforeach
-                            </flux:navmenu>
-                        </flux:dropdown>
-                    @endif
-                @endforeach
-            </flux:navbar>
-            <flux:spacer />
-            <flux:badge size="sm" color="zinc" class="me-3 max-sm:hidden">{{ $establishment?->name }}</flux:badge>
-            <flux:dropdown position="top" align="end">
-                <flux:profile :initials="$user->initials()" :avatar="$user->avatarUrl()" icon-trailing="chevron-down" />
-                <x-user-menu :user="$user" />
-            </flux:dropdown>
-        </flux:header>
+        @include('layouts.partials.topbar', ['topbar' => true])
     @endif
 
-    <flux:sidebar sticky collapsible="mobile" @class(['border-e border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 print:hidden', 'lg:hidden' => $topbar])>
+    <flux:sidebar sticky :collapsible="$topbar ? 'mobile' : true" @class(['border-e border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 print:hidden', 'lg:hidden' => $topbar])>
         <flux:sidebar.header>
-            <a href="{{ route('dashboard') }}" class="flex items-center gap-2 text-ink dark:text-white" wire:navigate>
-                <x-app-logo class="h-7 w-auto" />
+            <a href="{{ route('dashboard') }}" class="flex items-center gap-2 text-ink dark:text-white" wire:navigate aria-label="Accueil TUTY POS">
+                <x-app-logo class="h-7 w-auto in-data-flux-sidebar-collapsed-desktop:hidden" />
+                <x-app-logo-icon class="hidden size-8 in-data-flux-sidebar-collapsed-desktop:block" />
             </a>
-            <flux:sidebar.collapse class="lg:hidden" />
+            <flux:sidebar.collapse class="lg:hidden" tooltip="Fermer le menu" />
         </flux:sidebar.header>
 
-        <div class="rounded-lg border border-zinc-200 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-800">
+        <div class="rounded-lg border border-zinc-200 bg-white px-3 py-2 in-data-flux-sidebar-collapsed-desktop:hidden dark:border-zinc-700 dark:bg-zinc-800">
             <flux:text size="sm" class="text-xs uppercase tracking-wide">Établissement</flux:text>
             <div class="truncate text-sm font-semibold text-zinc-800 dark:text-white">{{ $establishment?->name }}</div>
         </div>
 
         <flux:sidebar.nav>
+            {{-- Groupes faits à la main : les groupes Flux à titre disparaissent quand le menu est replié. --}}
             @foreach ($nav as $group => $items)
-                <flux:sidebar.group :heading="$group" class="grid">
+                <div class="grid" role="group" aria-label="{{ $group }}">
+                    <div @class(['px-3 pb-1 text-sm font-medium leading-none text-zinc-400 in-data-flux-sidebar-collapsed-desktop:hidden', 'pt-2' => ! $loop->first])>{{ $group }}</div>
+                    @unless ($loop->first)
+                        <flux:separator class="my-2 hidden in-data-flux-sidebar-collapsed-desktop:block" />
+                    @endunless
                     @foreach ($items as [$icon, $route, $label, $active])
                         <flux:sidebar.item :icon="$icon" :href="route($route)" :current="request()->routeIs(...$active)" wire:navigate>{{ $label }}</flux:sidebar.item>
                     @endforeach
-                </flux:sidebar.group>
+                </div>
             @endforeach
         </flux:sidebar.nav>
 
         <flux:spacer />
 
-        <flux:dropdown position="top" align="start" class="max-lg:hidden">
-            <flux:sidebar.profile :name="$user->name" :initials="$user->initials()" :avatar="$user->avatarUrl()" icon:trailing="chevron-up-down" />
-            <x-user-menu :user="$user" />
-        </flux:dropdown>
+        <div class="flex items-center gap-2 px-1 text-xs text-zinc-400 in-data-flux-sidebar-collapsed-desktop:hidden">
+            <flux:icon.papi-info class="size-3.5" />
+            <span>Ctrl + K pour rechercher</span>
+        </div>
     </flux:sidebar>
 
     @unless ($topbar)
-        <flux:header class="border-b border-zinc-200 bg-zinc-50 lg:hidden dark:border-zinc-700 dark:bg-zinc-900 print:hidden">
-            <flux:sidebar.toggle class="lg:hidden" icon="bars-2" inset="left" />
-            <x-app-logo class="ms-2 h-6 w-auto text-ink dark:text-white" />
-            <flux:spacer />
-            <flux:dropdown position="top" align="end">
-                <flux:profile :initials="$user->initials()" :avatar="$user->avatarUrl()" icon-trailing="chevron-down" />
-                <x-user-menu :user="$user" />
-            </flux:dropdown>
-        </flux:header>
+        @include('layouts.partials.topbar', ['topbar' => false])
     @endunless
 
     <flux:main :container="$topbar">

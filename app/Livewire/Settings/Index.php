@@ -3,6 +3,7 @@
 namespace App\Livewire\Settings;
 
 use App\Enums\Permission;
+use App\Models\User;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
@@ -23,7 +24,12 @@ class Index extends Component
     /** @return array<string, array{label: string, icon: string, description: string, group: string, component: string}> */
     public function tabs(): array
     {
-        $user = auth()->user();
+        return static::tabsFor(auth()->user());
+    }
+
+    /** Onglets accessibles à un utilisateur (aussi utilisés par la recherche globale). */
+    public static function tabsFor(User $user): array
+    {
         $can = fn (Permission ...$permissions) => collect($permissions)->contains(fn ($p) => $user->hasPermission($p));
 
         $tabs = [

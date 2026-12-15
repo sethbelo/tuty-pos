@@ -30,6 +30,8 @@ class Terminal extends Component
 
     public ?int $categoryId = null;
 
+    /** Pré-rempli depuis la recherche globale (?recherche=…). */
+    #[Url(as: 'recherche', except: '')]
     public string $search = '';
 
     public string $payMethod = 'cash';
