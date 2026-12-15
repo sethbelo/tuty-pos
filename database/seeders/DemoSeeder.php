@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Enums\AssignmentKind;
 use App\Enums\OrderType;
 use App\Enums\PaymentMethod;
 use App\Enums\Role;
@@ -12,6 +13,7 @@ use App\Models\ExchangeRate;
 use App\Models\Product;
 use App\Models\Room;
 use App\Models\User;
+use App\Models\ZoneAssignment;
 use App\Services\OrderService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
@@ -110,12 +112,24 @@ class DemoSeeder extends Seeder
         $products[22]->update(['stock_quantity' => 6]);
 
         $tables = [];
-        foreach ([['Salle principale', 'T', 8, 4], ['Terrasse', 'E', 6, 4], ['Salon VIP', 'V', 3, 8]] as $pos => [$roomName, $prefix, $count, $seats]) {
-            $room = Room::create(['establishment_id' => $demo->id, 'name' => $roomName, 'position' => $pos]);
+        $zones = [
+            ['Salle principale', 'T', 8, 4, 'square', 'orange', 'Salle climatisée, côté cuisine'],
+            ['Terrasse', 'E', 6, 4, 'round', 'emerald', 'En plein air, ouverte le soir'],
+            ['Salon VIP', 'V', 3, 8, 'rect', 'violet', 'Sur réservation'],
+        ];
+        $rooms = [];
+        foreach ($zones as $pos => [$roomName, $prefix, $count, $seats, $shape, $color, $description]) {
+            $room = $rooms[] = Room::create(['establishment_id' => $demo->id, 'name' => $roomName, 'description' => $description, 'color' => $color, 'position' => $pos]);
             for ($n = 1; $n <= $count; $n++) {
-                $tables[] = DiningTable::create(['establishment_id' => $demo->id, 'room_id' => $room->id, 'name' => $prefix.$n, 'seats' => $seats]);
+                $tables[] = DiningTable::create(['establishment_id' => $demo->id, 'room_id' => $room->id, 'name' => $prefix.$n, 'seats' => $seats, 'shape' => $shape, 'position' => $n]);
             }
         }
+
+        // Personnel affecté aux zones : serveurs du personnel et prestataires sans compte.
+        ZoneAssignment::create(['establishment_id' => $demo->id, 'room_id' => $rooms[0]->id, 'user_id' => $cashier->id, 'kind' => AssignmentKind::Waiter, 'shift' => 'Midi']);
+        ZoneAssignment::create(['establishment_id' => $demo->id, 'room_id' => $rooms[0]->id, 'user_id' => $cashier2->id, 'kind' => AssignmentKind::Waiter, 'shift' => 'Soir']);
+        ZoneAssignment::create(['establishment_id' => $demo->id, 'room_id' => $rooms[1]->id, 'name' => 'Sarah Mukendi', 'phone' => '+243 81 000 0000', 'kind' => AssignmentKind::Waiter, 'shift' => 'Soir']);
+        ZoneAssignment::create(['establishment_id' => $demo->id, 'room_id' => $rooms[2]->id, 'name' => 'Dieudonné Kasongo', 'company' => 'Élite Service', 'kind' => AssignmentKind::Contractor, 'shift' => 'Week-end']);
 
         $this->seedHistory($demo, [$cashier, $cashier2, $manager], $products, $tables);
         $this->seedToday($demo, $cashier, $cashier2, $products, $tables);

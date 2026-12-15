@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\OrderStatus;
+use App\Enums\TableShape;
 use App\Models\Concerns\BelongsToEstablishment;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -14,11 +15,11 @@ class DiningTable extends Model
 {
     use BelongsToEstablishment, HasFactory;
 
-    protected $fillable = ['establishment_id', 'room_id', 'name', 'seats', 'is_active'];
+    protected $fillable = ['establishment_id', 'room_id', 'name', 'seats', 'shape', 'position', 'is_active'];
 
     protected function casts(): array
     {
-        return ['is_active' => 'boolean', 'seats' => 'integer'];
+        return ['is_active' => 'boolean', 'seats' => 'integer', 'shape' => TableShape::class, 'position' => 'integer'];
     }
 
     public function room(): BelongsTo

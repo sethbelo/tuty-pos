@@ -17,6 +17,7 @@ enum Permission: string
     case StockManage = 'stock.manage';
     case ReportsView = 'reports.view';
     case StaffManage = 'staff.manage';
+    case FloorManage = 'floor.manage';
     case ExchangeRateManage = 'exchange.manage';
     case SettingsManage = 'settings.manage';
 
@@ -30,6 +31,7 @@ enum Permission: string
             self::StockManage => 'Modifier les articles et le stock',
             self::ReportsView => 'Consulter les rapports et statistiques',
             self::StaffManage => 'Gérer le personnel',
+            self::FloorManage => 'Personnaliser la salle et affecter le personnel aux zones',
             self::ExchangeRateManage => 'Modifier le taux de change',
             self::SettingsManage => 'Modifier les paramètres de l\'établissement',
         };
@@ -39,7 +41,7 @@ enum Permission: string
     {
         return match ($this) {
             self::PosDiscount, self::PosCancel, self::PosOnAccount, self::PosForeignCurrency => 'Caisse',
-            self::StockManage, self::ReportsView, self::StaffManage => 'Gestion',
+            self::StockManage, self::ReportsView, self::StaffManage, self::FloorManage => 'Gestion',
             self::ExchangeRateManage, self::SettingsManage => 'Administration',
         };
     }
@@ -48,7 +50,7 @@ enum Permission: string
     {
         return match ($this) {
             self::PosDiscount, self::PosCancel, self::PosOnAccount, self::PosForeignCurrency => Role::Cashier,
-            self::StockManage, self::ReportsView, self::StaffManage, self::ExchangeRateManage => Role::Manager,
+            self::StockManage, self::ReportsView, self::StaffManage, self::FloorManage, self::ExchangeRateManage => Role::Manager,
             self::SettingsManage => Role::Admin,
         };
     }

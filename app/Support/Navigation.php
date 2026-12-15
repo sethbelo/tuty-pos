@@ -34,7 +34,7 @@ class Navigation
                 ['papi-archive', 'manager.inventory', 'Inventaire & stock', ['manager.inventory']],
                 ['papi-arrow-right-down', 'manager.movements', 'Mouvements de stock', ['manager.movements']],
                 ['papi-tag', 'manager.categories', 'Catégories', ['manager.categories']],
-                ['papi-chair', 'manager.floor', 'Salles & tables', ['manager.floor']],
+                $user->hasPermission(Permission::FloorManage) ? ['papi-chair', 'manager.floor', 'Zones & tables', ['manager.floor']] : null,
                 $user->hasPermission(Permission::StaffManage) ? ['papi-users', 'manager.staff', 'Personnel', ['manager.staff']] : null,
                 ['papi-lock', 'manager.cash-sessions', 'Clôtures de caisse', ['manager.cash-sessions']],
                 $user->hasPermission(Permission::ReportsView) ? ['papi-paper', 'manager.reports', 'Rapports', ['manager.reports']] : null,

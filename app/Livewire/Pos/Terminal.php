@@ -21,7 +21,7 @@ use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
-#[Layout('layouts.app')]
+#[Layout('layouts.pos')]
 #[Title('Caisse')]
 class Terminal extends Component
 {
@@ -29,6 +29,12 @@ class Terminal extends Component
     public ?int $orderId = null;
 
     public ?int $categoryId = null;
+
+    /** Panneau de droite : panier, commandes en cours ou tables. */
+    public string $panel = 'cart';
+
+    /** Filtre de zone dans le panneau des tables (null : toutes). */
+    public ?int $zoneId = null;
 
     /** Pré-rempli depuis la recherche globale (?recherche=…). */
     #[Url(as: 'recherche', except: '')]
@@ -83,17 +89,77 @@ class Terminal extends Component
             ->get();
     }
 
+    /** Zones ouvertes, avec leurs tables actives, la commande en cours et le personnel affecté. */
     #[Computed]
     public function rooms()
     {
-        return Room::with(['tables' => fn ($q) => $q->where('is_active', true)->with('openOrder')])
-            ->orderBy('position')->orderBy('name')->get();
+        return Room::where('is_active', true)
+            ->with([
+                'tables' => fn ($q) => $q->where('is_active', true)->with('openOrder'),
+                'assignments' => fn ($q) => $q->where('is_active', true)->with('user'),
+            ])
+            ->orderBy('position')->orderBy('id')->get();
+    }
+
+    /** Toutes les commandes ouvertes (tables et à emporter). */
+    #[Computed]
+    public function openOrders()
+    {
+        return Order::where('status', OrderStatus::Open)
+            ->with(['table.room', 'user'])
+            ->withCount('items')
+            ->latest()
+            ->get();
     }
 
     #[Computed]
     public function openTakeaways()
     {
-        return Order::where('status', OrderStatus::Open)->whereNull('dining_table_id')->latest()->get();
+        return $this->openOrders->whereNull('dining_table_id');
+    }
+
+    /** Disponibilité de la salle : tables et places libres. */
+    #[Computed]
+    public function availability(): array
+    {
+        $tables = $this->rooms->flatMap->tables;
+        $free = $tables->filter(fn ($t) => ! $t->openOrder);
+
+        return [
+            'tables' => $tables->count(),
+            'freeTables' => $free->count(),
+            'seats' => $tables->sum('seats'),
+            'freeSeats' => $free->sum('seats'),
+        ];
+    }
+
+    /** Personnel affecté à la zone de la commande en cours. */
+    #[Computed]
+    public function zoneStaff()
+    {
+        $roomId = $this->order?->table?->room_id;
+
+        return $roomId ? optional($this->rooms->firstWhere('id', $roomId))->assignments ?? collect() : collect();
+    }
+
+    public function showPanel(string $panel): void
+    {
+        $this->panel = in_array($panel, ['cart', 'orders', 'tables'], true) ? $panel : 'cart';
+    }
+
+    public function setZone(?int $zoneId): void
+    {
+        $this->zoneId = $zoneId;
+    }
+
+    /** Nombre de couverts de la commande. */
+    public function setGuests(int $guests): void
+    {
+        if (! $this->order) {
+            return;
+        }
+        $this->order->update(['guests' => max(1, min(99, $guests))]);
+        unset($this->order);
     }
 
     #[Computed]
@@ -107,21 +173,21 @@ class Terminal extends Component
         $table = DiningTable::findOrFail($tableId);
         $this->orderId = $orders->open(auth()->user(), $table)->id;
         $this->resetPayment();
-        Flux::modal('tables')->close();
+        $this->panel = 'cart';
     }
 
     public function newTakeaway(OrderService $orders): void
     {
         $this->orderId = $orders->open(auth()->user(), null, OrderType::Takeaway)->id;
         $this->resetPayment();
-        Flux::modal('tables')->close();
+        $this->panel = 'cart';
     }
 
     public function loadOrder(int $id): void
     {
         $this->orderId = Order::where('status', OrderStatus::Open)->findOrFail($id)->id;
         $this->resetPayment();
-        Flux::modal('tables')->close();
+        $this->panel = 'cart';
     }
 
     public function addProduct(int $productId, OrderService $orders): void
