@@ -39,14 +39,16 @@ class Dashboard extends Component
         $methods = $stats->byPaymentMethod($from, $today);
         $top = $stats->topProducts($from, $today, 8);
 
+        // Couleurs nommées (accent, accent-soft, contrast, muted, surface, palette) : le composant <x-chart>
+        // les traduit selon la couleur d'accent et le thème de l'utilisateur.
         $charts = [
             'daily' => [
                 'type' => 'bar',
                 'data' => [
                     'labels' => array_column($daily, 'label'),
                     'datasets' => [
-                        ['type' => 'bar', 'label' => 'Chiffre d\'affaires', 'data' => array_column($daily, 'revenue'), 'backgroundColor' => '#f97316', 'borderRadius' => 6, 'yAxisID' => 'y'],
-                        ['type' => 'line', 'label' => 'Commandes', 'data' => array_column($daily, 'orders'), 'borderColor' => '#0ea5e9', 'backgroundColor' => '#0ea5e9', 'tension' => 0.35, 'yAxisID' => 'y1', 'pointRadius' => 2],
+                        ['type' => 'bar', 'label' => 'Chiffre d\'affaires', 'data' => array_column($daily, 'revenue'), 'backgroundColor' => 'accent', 'borderRadius' => 6, 'yAxisID' => 'y'],
+                        ['type' => 'line', 'label' => 'Commandes', 'data' => array_column($daily, 'orders'), 'borderColor' => 'contrast', 'backgroundColor' => 'contrast', 'tension' => 0.35, 'yAxisID' => 'y1', 'pointRadius' => 2],
                     ],
                 ],
                 'options' => ['scales' => ['y' => ['beginAtZero' => true], 'y1' => ['beginAtZero' => true, 'position' => 'right', 'grid' => ['drawOnChartArea' => false]]]],
@@ -56,8 +58,8 @@ class Dashboard extends Component
                 'data' => [
                     'labels' => ['T1', 'T2', 'T3', 'T4'],
                     'datasets' => [
-                        ['label' => (string) ($this->year - 1), 'data' => array_values(array_column($previousQuarters, 'revenue')), 'backgroundColor' => '#d6d3d1', 'borderRadius' => 6],
-                        ['label' => (string) $this->year, 'data' => array_values(array_column($quarters, 'revenue')), 'backgroundColor' => '#ea580c', 'borderRadius' => 6],
+                        ['label' => (string) ($this->year - 1), 'data' => array_values(array_column($previousQuarters, 'revenue')), 'backgroundColor' => 'muted', 'borderRadius' => 6],
+                        ['label' => (string) $this->year, 'data' => array_values(array_column($quarters, 'revenue')), 'backgroundColor' => 'accent', 'borderRadius' => 6],
                     ],
                 ],
                 'options' => ['scales' => ['y' => ['beginAtZero' => true]]],
@@ -66,7 +68,7 @@ class Dashboard extends Component
                 'type' => 'doughnut',
                 'data' => [
                     'labels' => array_column($methods, 'label'),
-                    'datasets' => [['data' => array_column($methods, 'total'), 'backgroundColor' => ['#ea580c', '#0ea5e9', '#22c55e', '#a855f7', '#eab308']]],
+                    'datasets' => [['data' => array_column($methods, 'total'), 'backgroundColor' => 'palette', 'borderColor' => 'surface']],
                 ],
                 'options' => ['cutout' => '62%', 'plugins' => ['legend' => ['position' => 'bottom']]],
             ],
@@ -74,7 +76,7 @@ class Dashboard extends Component
                 'type' => 'bar',
                 'data' => [
                     'labels' => $top->pluck('name')->all(),
-                    'datasets' => [['label' => 'Chiffre d\'affaires', 'data' => $top->pluck('revenue')->map(fn ($v) => (float) $v)->all(), 'backgroundColor' => '#fb923c', 'borderRadius' => 6]],
+                    'datasets' => [['label' => 'Chiffre d\'affaires', 'data' => $top->pluck('revenue')->map(fn ($v) => (float) $v)->all(), 'backgroundColor' => 'accent-soft', 'borderRadius' => 6]],
                 ],
                 'options' => ['indexAxis' => 'y', 'plugins' => ['legend' => ['display' => false]]],
             ],
