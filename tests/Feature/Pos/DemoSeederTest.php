@@ -52,7 +52,9 @@ test('les pages de chaque espace répondent pour le bon rôle', function () {
 
     $this->actingAs($cashier)->get(route('admin.establishment'))->assertForbidden();
     $this->actingAs($manager)->get(route('admin.establishment'))->assertForbidden();
-    $this->actingAs($admin)->get(route('admin.establishment'))->assertOk();
+    // L'ancienne page d'administration renvoie vers l'onglet « Établissement » des paramètres.
+    $this->actingAs($admin)->get(route('admin.establishment'))->assertRedirect('/parametres?onglet=etablissement');
+    $this->actingAs($admin)->get(route('settings', ['onglet' => 'etablissement']))->assertOk()->assertSee('Informations légales');
 
     // L'administrateur a aussi accès à la caisse (priorité sur les autres rôles).
     $this->actingAs($admin)->get(route('pos'))->assertOk();

@@ -47,6 +47,7 @@ class OrderShow extends Component
 
     public function cancel(OrderService $orders): void
     {
+        $this->authorize('pos.cancel');
         try {
             $orders->cancel($this->order, auth()->user(), $this->cancelReason);
             Flux::toast('Commande annulée.', variant: 'success');

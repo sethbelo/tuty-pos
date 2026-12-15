@@ -14,6 +14,7 @@ class Payment extends Model
 
     protected $fillable = [
         'establishment_id', 'order_id', 'user_id', 'cash_session_id', 'method', 'amount', 'tendered', 'change', 'reference',
+        'currency', 'foreign_amount', 'exchange_rate',
     ];
 
     protected function casts(): array
@@ -23,6 +24,8 @@ class Payment extends Model
             'amount' => 'decimal:2',
             'tendered' => 'decimal:2',
             'change' => 'decimal:2',
+            'foreign_amount' => 'decimal:2',
+            'exchange_rate' => 'decimal:6',
         ];
     }
 

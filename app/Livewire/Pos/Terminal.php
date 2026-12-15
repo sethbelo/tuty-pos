@@ -5,6 +5,7 @@ namespace App\Livewire\Pos;
 use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Enums\PaymentMethod;
+use App\Enums\Permission;
 use App\Models\Category;
 use App\Models\DiningTable;
 use App\Models\Order;
@@ -36,6 +37,9 @@ class Terminal extends Component
     public ?string $payAmount = null;
 
     public ?string $payReference = null;
+
+    /** Devise du montant saisi : principale ou secondaire (ex. USD). */
+    public string $payCurrency = 'main';
 
     public ?string $discount = null;
 
@@ -145,8 +149,32 @@ class Terminal extends Component
         $this->guard(fn () => $orders->setQuantity($this->item($itemId), 0));
     }
 
+    /** Refuse l'action si la permission manque (Paramètres › Utilisateurs & permissions). */
+    private function denied(Permission $permission): bool
+    {
+        if (auth()->user()->hasPermission($permission)) {
+            return false;
+        }
+        Flux::toast('Vous n\'avez pas la permission : '.mb_strtolower($permission->label()).'.', variant: 'danger');
+
+        return true;
+    }
+
+    /** L'encaissement en devise secondaire est possible pour cet utilisateur. */
+    public function canPayInSecondary(): bool
+    {
+        $e = auth()->user()->establishment;
+
+        return $e->accept_secondary_payments && $e->hasSecondaryCurrency() && auth()->user()->hasPermission(Permission::PosForeignCurrency);
+    }
+
     public function applyDiscount(OrderService $orders): void
     {
+        if ($this->denied(Permission::PosDiscount)) {
+            Flux::modal('discount')->close();
+
+            return;
+        }
         $this->validate(['discount' => ['nullable', 'numeric', 'min:0']]);
         $this->guard(fn () => $orders->setDiscount($this->order, (float) $this->discount));
         Flux::modal('discount')->close();
@@ -165,9 +193,19 @@ class Terminal extends Component
             return;
         }
         $this->payMethod = 'cash';
+        $this->payCurrency = 'main';
         $this->payAmount = (string) $this->order->balance();
         $this->payReference = null;
         Flux::modal('payment')->show();
+    }
+
+    public function updatedPayCurrency(): void
+    {
+        $e = auth()->user()->establishment;
+        $balance = $this->order?->balance() ?? 0;
+        $this->payAmount = $this->payCurrency === 'secondary' && $e->hasSecondaryCurrency()
+            ? (string) (ceil($e->toSecondary($balance) * 100) / 100)
+            : (string) $balance;
     }
 
     public function setTendered(float $amount): void
@@ -188,7 +226,19 @@ class Terminal extends Component
         }
 
         $order = $this->order;
-        $payment = $orders->pay($order, auth()->user(), PaymentMethod::from($this->payMethod), (float) $this->payAmount, $this->payReference);
+        $amount = (float) $this->payAmount;
+        $foreign = null;
+
+        if ($this->payCurrency === 'secondary') {
+            if (! $this->canPayInSecondary()) {
+                throw ValidationException::withMessages(['payAmount' => 'L\'encaissement en devise secondaire n\'est pas autorisé.']);
+            }
+            $e = auth()->user()->establishment;
+            $foreign = ['currency' => $e->secondary_currency, 'foreign_amount' => $amount, 'exchange_rate' => (float) $e->exchange_rate];
+            $amount = $e->fromSecondary($amount);
+        }
+
+        $payment = $orders->pay($order, auth()->user(), PaymentMethod::from($this->payMethod), $amount, $this->payReference, $foreign);
         $order->refresh();
         unset($this->order);
 
@@ -207,6 +257,9 @@ class Terminal extends Component
     /** Clôture la commande avec un solde impayé (paiement ultérieur). */
     public function closeOnAccount(OrderService $orders): void
     {
+        if ($this->denied(Permission::PosOnAccount)) {
+            return;
+        }
         $this->guard(function () use ($orders) {
             $orders->close($this->order, auth()->user());
             Flux::toast('Commande '.$this->order->reference().' clôturée avec un solde de '.money($this->order->balance()).'.', variant: 'warning');
@@ -216,6 +269,11 @@ class Terminal extends Component
 
     public function cancelOrder(OrderService $orders): void
     {
+        if ($this->denied(Permission::PosCancel)) {
+            Flux::modal('cancel-order')->close();
+
+            return;
+        }
         $this->guard(function () use ($orders) {
             $orders->cancel($this->order, auth()->user(), 'Annulée en caisse');
             Flux::toast('Commande annulée.');
@@ -248,6 +306,7 @@ class Terminal extends Component
     {
         $this->payAmount = null;
         $this->payReference = null;
+        $this->payCurrency = 'main';
         $this->discount = null;
         $this->resetValidation();
     }

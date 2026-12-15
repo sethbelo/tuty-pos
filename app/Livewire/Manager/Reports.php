@@ -16,6 +16,7 @@ class Reports extends Component
 
     public function mount(): void
     {
+        $this->authorize('reports.view');
         $this->from = now()->startOfMonth()->toDateString();
         $this->to = now()->toDateString();
     }

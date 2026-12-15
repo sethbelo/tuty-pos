@@ -71,6 +71,26 @@ class Order extends Model
         return max(0, round((float) $this->total - (float) $this->amount_paid, 2));
     }
 
+    /** Numéro de facture (préfixe et longueur réglés dans les paramètres). */
+    public function invoiceNumber(): string
+    {
+        return $this->documentNumber('invoice_prefix');
+    }
+
+    /** Numéro de devis. */
+    public function quoteNumber(): string
+    {
+        return $this->documentNumber('quote_prefix');
+    }
+
+    private function documentNumber(string $prefixKey): string
+    {
+        $establishment = $this->establishment ?? Establishment::find($this->establishment_id);
+        $padding = (int) ($establishment?->invoiceSetting('number_padding') ?? 6);
+
+        return ($establishment?->invoiceSetting($prefixKey) ?? '').str_pad((string) $this->number, max(1, $padding), '0', STR_PAD_LEFT);
+    }
+
     public function isOpen(): bool
     {
         return $this->status === OrderStatus::Open;

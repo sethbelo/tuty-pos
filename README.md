@@ -36,8 +36,25 @@ Pour revenir à SQLite : `DB_CONNECTION=sqlite` et commenter les autres lignes `
 ## Rôles
 Hiérarchiques : admin > gérant > caissier (un rôle supérieur a les droits des inférieurs). Toutes les données sont filtrées par établissement (trait `BelongsToEstablishment`).
 
+Des permissions fines (`App\Enums\Permission` : remise, annulation, crédit, encaissement en devise, stock, rapports, personnel, taux de change, paramètres) s'ajoutent au rôle. Elles se règlent par rôle, et éventuellement par compte, dans **Paramètres › Utilisateurs & permissions**. On les vérifie avec `@can('pos.discount')` ou `$user->hasPermission(...)`.
+
+## Paramètres (`/parametres`)
+Page à onglets ; chacun n'apparaît qu'avec la permission correspondante (`?onglet=…`) :
+
+| Onglet | Contenu |
+|---|---|
+| Établissement | identité, coordonnées, NIF/RCCM, logo |
+| Devise & taux de change | devise principale (ISO), taxe ; devise secondaire (USD par défaut), cours manuel ou du marché, historique, affichage de l'équivalent et encaissement en devise |
+| Utilisateurs & permissions | comptes (rôle, poste, permissions personnalisées) et grille des permissions par rôle |
+| Reçus, factures & devis | tickets, préfixes et numérotation, conditions de paiement, coordonnées bancaires, validité des devis, signature |
+| API & intégrations | API de change (par défaut open.er-api.com), Mobile Money, SMS, SMTP, webhook ; secrets chiffrés |
+| Interface & thème | thème clair/sombre/auto, couleur d'accent, menu latéral ou barre supérieure, densité (par utilisateur) |
+| Profil · Informations personnelles · Mot de passe | photo, poste, page d'accueil ; nom, e-mail, téléphone ; mot de passe |
+
+Le taux des établissements en mode automatique est mis à jour chaque jour à 7 h par `php artisan tuty:taux-de-change`. Il faut que le planificateur tourne : `php artisan schedule:work`, ou une tâche cron qui lance `schedule:run`.
+
 ## Impression
-`/imprimer/...` : reçu, bon de commande, reçu de paiement, clôture de caisse, ventes, paiements, inventaire, mouvements, statistiques. Formats 58 mm, 80 mm et A4 (`?format=58|80|a4`). Logo, en-tête, pied de page et mentions légales se règlent dans l'administration.
+`/imprimer/...` : reçu, bon de commande, reçu de paiement, clôture de caisse, ventes, paiements, inventaire, mouvements, statistiques. Formats 58 mm, 80 mm et A4 (`?format=58|80|a4`). Factures (`/imprimer/facture/{commande}`) et devis (`/imprimer/devis/{commande}`) en A4. Logo, en-tête, pied de page, mentions et numérotation se règlent dans **Paramètres › Reçus, factures & devis**.
 
 ## Tests
 ```bash

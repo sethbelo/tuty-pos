@@ -53,7 +53,36 @@ class PrintController extends Controller
     {
         $order->load(['items', 'payments', 'table.room', 'user']);
 
-        return $this->render($request, 'receipt', $request->user()->establishment->receipt_format ?: '80', 'Reçu '.$order->reference(), compact('order'));
+        return $this->render($request, 'receipt', $request->user()->establishment->receipt_format ?: '80', 'Reçu '.$order->reference(), [
+            'order' => $order,
+            'document' => 'receipt',
+        ]);
+    }
+
+    /** Facture d'une vente clôturée (numérotation et mentions réglées dans les paramètres). */
+    public function invoice(Request $request, Order $order)
+    {
+        abort_if($order->status === OrderStatus::Cancelled, 404, 'Une commande annulée ne peut pas être facturée.');
+        $order->load(['items', 'payments', 'table.room', 'user']);
+
+        return $this->render($request, 'receipt', 'a4', 'Facture N° '.$order->invoiceNumber(), [
+            'order' => $order,
+            'document' => 'invoice',
+        ]);
+    }
+
+    /** Devis d'une commande (avant paiement), valable N jours. */
+    public function quote(Request $request, Order $order)
+    {
+        abort_if($order->status === OrderStatus::Cancelled, 404, 'Une commande annulée ne peut pas faire l\'objet d\'un devis.');
+        $order->load(['items', 'table.room', 'user']);
+        $days = (int) $request->user()->establishment->invoiceSetting('quote_validity_days');
+
+        return $this->render($request, 'receipt', 'a4', 'Devis N° '.$order->quoteNumber(), [
+            'order' => $order,
+            'document' => 'quote',
+            'validUntil' => now()->addDays(max(1, $days)),
+        ]);
     }
 
     public function order(Request $request, Order $order)

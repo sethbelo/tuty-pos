@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Manager;
 
+use App\Enums\Permission;
 use App\Enums\Role;
 use App\Models\Order;
 use App\Models\User;
@@ -29,6 +30,19 @@ class Staff extends Component
     public string $role = 'cashier';
     public string $password = '';
     public bool $is_active = true;
+    public ?string $job_title = null;
+
+    /** Affiché dans un onglet des paramètres plutôt qu'en page complète. */
+    public bool $embedded = false;
+
+    /** Permissions personnalisées (administrateur uniquement). */
+    public bool $customPermissions = false;
+    public array $userPermissions = [];
+
+    public function mount(): void
+    {
+        $this->authorize(Permission::StaffManage->value);
+    }
 
     public function assignableRoles(): array
     {
@@ -53,7 +67,8 @@ class Staff extends Component
 
     public function create(): void
     {
-        $this->reset('editingId', 'name', 'email', 'phone', 'role', 'password', 'is_active');
+        $this->reset('editingId', 'name', 'email', 'phone', 'role', 'password', 'is_active', 'job_title', 'customPermissions');
+        $this->userPermissions = $this->rolePermissions();
         $this->resetValidation();
         Flux::modal('staff')->show();
     }
@@ -61,13 +76,39 @@ class Staff extends Component
     public function edit(int $id): void
     {
         $u = $this->findManageable($id);
-        $this->fill(['editingId' => $u->id, 'name' => $u->name, 'email' => $u->email, 'phone' => $u->phone, 'role' => $u->role->value, 'password' => '', 'is_active' => $u->is_active]);
+        $this->fill(['editingId' => $u->id, 'name' => $u->name, 'email' => $u->email, 'phone' => $u->phone, 'role' => $u->role->value, 'password' => '', 'is_active' => $u->is_active, 'job_title' => $u->job_title]);
+        $this->customPermissions = is_array($u->permissions);
+        $this->userPermissions = $u->permissionList();
         $this->resetValidation();
         Flux::modal('staff')->show();
     }
 
+    /** Permissions par défaut du rôle sélectionné dans le formulaire. */
+    public function rolePermissions(): array
+    {
+        $role = Role::tryFrom($this->role) ?? Role::Cashier;
+
+        return auth()->user()->establishment->permissionsFor($role);
+    }
+
+    public function updatedRole(): void
+    {
+        if (! $this->customPermissions) {
+            $this->userPermissions = $this->rolePermissions();
+        }
+    }
+
+    public function updatedCustomPermissions(bool $value): void
+    {
+        if (! $value) {
+            $this->userPermissions = $this->rolePermissions();
+        }
+    }
+
     public function save(): void
     {
+        $this->authorize(Permission::StaffManage->value);
+
         $allowed = array_map(fn (Role $r) => $r->value, $this->assignableRoles());
 
         $data = $this->validate([
@@ -77,12 +118,20 @@ class Staff extends Component
             'role' => ['required', Rule::in($allowed)],
             'password' => [$this->editingId ? 'nullable' : 'required', Password::min(8)],
             'is_active' => ['boolean'],
-        ], [], ['name' => 'nom', 'role' => 'rôle', 'phone' => 'téléphone']);
+            'job_title' => ['nullable', 'string', 'max:100'],
+        ], [], ['name' => 'nom', 'role' => 'rôle', 'phone' => 'téléphone', 'job_title' => 'poste']);
 
         if ($this->editingId === auth()->id()) {
             // On ne peut ni se rétrograder ni se désactiver soi-même.
             $data['role'] = auth()->user()->role->value;
             $data['is_active'] = true;
+        }
+
+        // Seul l'administrateur personnalise les permissions d'un compte.
+        if (auth()->user()->isAdmin()) {
+            $data['permissions'] = $this->customPermissions && $data['role'] !== Role::Admin->value
+                ? Permission::sanitize($this->userPermissions, Role::from($data['role']))
+                : null;
         }
 
         if (blank($data['password'])) {
@@ -103,6 +152,7 @@ class Staff extends Component
 
     public function toggleActive(int $id): void
     {
+        $this->authorize(Permission::StaffManage->value);
         $user = $this->findManageable($id);
         if ($user->id === auth()->id()) {
             Flux::toast('Vous ne pouvez pas désactiver votre propre compte.', variant: 'danger');
@@ -127,6 +177,7 @@ class Staff extends Component
             'users' => $users,
             'roles' => $this->assignableRoles(),
             'sales' => $sales,
+            'assignablePermissions' => Permission::assignableTo(Role::tryFrom($this->role) ?? Role::Cashier),
         ]);
     }
 }

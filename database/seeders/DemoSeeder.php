@@ -8,6 +8,7 @@ use App\Enums\Role;
 use App\Models\Category;
 use App\Models\DiningTable;
 use App\Models\Establishment;
+use App\Models\ExchangeRate;
 use App\Models\Product;
 use App\Models\Room;
 use App\Models\User;
@@ -47,8 +48,20 @@ class DemoSeeder extends Seeder
             'tax_id' => 'A0000000X',
             'registry_number' => 'CD/KIN/RCCM/00-B-00000',
             'currency' => 'FC',
+            'currency_code' => 'CDF',
             'currency_decimals' => 0,
             'tax_rate' => 16,
+            // Taux de démonstration (fictif) : 1 USD = 2 850 FC, saisi à la main.
+            'secondary_currency' => 'USD',
+            'exchange_rate' => 2850,
+            'exchange_rate_mode' => 'manual',
+            'exchange_rate_updated_at' => now(),
+            'show_secondary_currency' => true,
+            'accept_secondary_payments' => true,
+            'invoice_settings' => [
+                'payment_terms' => 'Paiement à réception de la facture.',
+                'bank_details' => "Banque de démonstration · Le Baobab SARL\nCompte n° 0000 0000 0000 · M-Pesa 081 000 00 00",
+            ] + Establishment::INVOICE_DEFAULTS,
             'receipt_header' => 'Cuisine maison · Ouvert 7j/7 de 11h à 23h',
             'receipt_footer' => 'Merci de votre visite, à bientôt !',
             'receipt_legal' => 'Prix TTC, TVA 16 % incluse. Ce ticket fait office de reçu.',
@@ -58,6 +71,7 @@ class DemoSeeder extends Seeder
         $admin = User::create(['establishment_id' => $demo->id, 'name' => 'Aline Mbuyi', 'email' => 'admin@tuty.test', 'password' => $password, 'role' => Role::Admin, 'email_verified_at' => now()]);
         $manager = User::create(['establishment_id' => $demo->id, 'name' => 'Patrick Kabongo', 'email' => 'gerant@tuty.test', 'password' => $password, 'role' => Role::Manager, 'email_verified_at' => now()]);
         $cashier = User::create(['establishment_id' => $demo->id, 'name' => 'Grâce Ilunga', 'email' => 'caisse@tuty.test', 'password' => $password, 'role' => Role::Cashier, 'email_verified_at' => now()]);
+        ExchangeRate::create(['establishment_id' => $demo->id, 'user_id' => $admin->id, 'base' => 'USD', 'quote' => 'CDF', 'rate' => 2850, 'source' => 'manual']);
         $cashier2 = User::create(['establishment_id' => $demo->id, 'name' => 'Junior Tshibanda', 'email' => 'caisse2@tuty.test', 'password' => $password, 'role' => Role::Cashier, 'email_verified_at' => now()]);
 
         $catalog = [

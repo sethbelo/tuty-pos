@@ -8,11 +8,14 @@ test('profile page is displayed', function () {
 
     $this->actingAs($user);
 
-    $response = $this->get(route('profile'));
+    $this->get(route('profile'))->assertRedirect('/parametres?onglet=informations');
 
-    $response
+    $this->get(route('settings', ['onglet' => 'informations']))
         ->assertOk()
-        ->assertSeeVolt('profile.update-profile-information-form')
+        ->assertSeeVolt('profile.update-profile-information-form');
+
+    $this->get(route('settings', ['onglet' => 'securite']))
+        ->assertOk()
         ->assertSeeVolt('profile.update-password-form');
 });
 

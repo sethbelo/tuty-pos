@@ -126,7 +126,11 @@ class OrderService
      * Enregistre un paiement. Pour les espèces, $amount est le montant remis :
      * seul le solde dû est imputé, le reste est rendu en monnaie.
      */
-    public function pay(Order $order, User $user, PaymentMethod $method, float $amount, ?string $reference = null): Payment
+    /**
+     * @param  array{currency: string, foreign_amount: float, exchange_rate: float}|null  $foreign
+     *         paiement reçu en devise secondaire ($amount est alors déjà converti en devise principale)
+     */
+    public function pay(Order $order, User $user, PaymentMethod $method, float $amount, ?string $reference = null, ?array $foreign = null): Payment
     {
         if ($order->status === OrderStatus::Cancelled) {
             throw ValidationException::withMessages(['amount' => 'Cette commande est annulée.']);
@@ -146,7 +150,7 @@ class OrderService
             throw ValidationException::withMessages(['amount' => 'Le montant dépasse le solde dû.']);
         }
 
-        return DB::transaction(function () use ($order, $user, $method, $amount, $reference, $balance) {
+        return DB::transaction(function () use ($order, $user, $method, $amount, $reference, $balance, $foreign) {
             $applied = min($amount, $balance);
             $session = $user->openCashSession();
 
@@ -160,6 +164,9 @@ class OrderService
                 'tendered' => $method === PaymentMethod::Cash ? $amount : null,
                 'change' => $method === PaymentMethod::Cash ? round($amount - $applied, 2) : 0,
                 'reference' => $reference,
+                'currency' => $foreign['currency'] ?? null,
+                'foreign_amount' => $foreign['foreign_amount'] ?? null,
+                'exchange_rate' => $foreign['exchange_rate'] ?? null,
             ]);
 
             $order->amount_paid = round((float) $order->amount_paid + $applied, 2);

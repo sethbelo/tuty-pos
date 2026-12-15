@@ -71,10 +71,17 @@
                             <flux:menu>
                                 <flux:menu.item icon="printer" :href="route('print.order', $order)" target="_blank">Bon de commande (cuisine)</flux:menu.item>
                                 <flux:menu.item icon="papi-paper" :href="route('print.receipt', $order)" target="_blank">Note / pré-addition</flux:menu.item>
-                                <flux:modal.trigger name="discount"><flux:menu.item icon="papi-tag">Remise</flux:menu.item></flux:modal.trigger>
-                                <flux:menu.item icon="papi-clock" wire:click="closeOnAccount" wire:confirm="Clôturer cette commande avec un solde impayé ? Elle restera à régler dans le suivi des paiements.">Clôturer sans solder</flux:menu.item>
+                                <flux:menu.item icon="papi-newspaper" :href="route('print.quote', $order)" target="_blank">Devis (A4)</flux:menu.item>
+                                @can('pos.discount')
+                                    <flux:modal.trigger name="discount"><flux:menu.item icon="papi-tag">Remise</flux:menu.item></flux:modal.trigger>
+                                @endcan
+                                @can('pos.on_account')
+                                    <flux:menu.item icon="papi-clock" wire:click="closeOnAccount" wire:confirm="Clôturer cette commande avec un solde impayé ? Elle restera à régler dans le suivi des paiements.">Clôturer sans solder</flux:menu.item>
+                                @endcan
                                 <flux:menu.separator />
-                                <flux:modal.trigger name="cancel-order"><flux:menu.item icon="papi-trash" variant="danger">Annuler la commande</flux:menu.item></flux:modal.trigger>
+                                @can('pos.cancel')
+                                    <flux:modal.trigger name="cancel-order"><flux:menu.item icon="papi-trash" variant="danger">Annuler la commande</flux:menu.item></flux:modal.trigger>
+                                @endcan
                                 <flux:menu.item icon="papi-cross" wire:click="clearOrder">Fermer le ticket</flux:menu.item>
                             </flux:menu>
                         </flux:dropdown>
@@ -114,7 +121,10 @@
                     @endif
                     <div class="flex items-end justify-between pt-2">
                         <span class="font-semibold">{{ (float) $order->amount_paid > 0 ? 'Reste à payer' : 'Total' }}</span>
-                        <span class="text-3xl font-bold text-zinc-900 dark:text-white">{{ money($order->balance()) }}</span>
+                        <span class="text-end">
+                            <span class="block text-3xl font-bold text-zinc-900 dark:text-white">{{ money($order->balance()) }}</span>
+                            @if ($equivalent = money_secondary($order->balance()))<span class="block text-sm text-zinc-500">{{ $equivalent }}</span>@endif
+                        </span>
                     </div>
                     <flux:button variant="primary" class="mt-3 h-14 w-full text-lg" icon="banknotes" wire:click="openPayment" :disabled="$order->items->isEmpty()">
                         Encaisser
@@ -182,15 +192,31 @@
             <form wire:submit="pay" class="space-y-5">
                 <div>
                     <flux:heading size="lg">Encaissement · {{ $order->reference() }}</flux:heading>
-                    <flux:text>Reste à payer : <strong class="text-zinc-900 dark:text-white">{{ money($order->balance()) }}</strong></flux:text>
+                    <flux:text>Reste à payer : <strong class="text-zinc-900 dark:text-white">{{ money($order->balance()) }}</strong>@if ($equivalent = money_secondary($order->balance())) <span class="text-zinc-500">({{ $equivalent }})</span>@endif</flux:text>
                 </div>
+
+                @php
+                    $est = auth()->user()->establishment;
+                    $inSecondary = $payCurrency === 'secondary' && $this->canPayInSecondary();
+                    $balanceIn = $inSecondary ? $est->toSecondary($order->balance()) : $order->balance();
+                    $tenderedLocal = is_numeric($payAmount) ? ($inSecondary ? $est->fromSecondary($payAmount) : (float) $payAmount) : null;
+                @endphp
+                @if ($this->canPayInSecondary())
+                    <flux:radio.group wire:model.live="payCurrency" variant="segmented" aria-label="Devise du paiement">
+                        <flux:radio value="main" :label="$est->currency_code.' ('.$est->currency.')'" />
+                        <flux:radio value="secondary" :label="$est->secondary_currency.' ('.$est->secondarySymbol().')'" />
+                    </flux:radio.group>
+                    @if ($inSecondary)
+                        <flux:text size="sm">Taux du jour : 1 {{ $est->secondarySymbol() }} = {{ number_format((float) $est->exchange_rate, 0, ',', "\u{202F}") }} {{ $est->currency }} · à payer ≈ {{ \App\Support\Money::formatIn($balanceIn, $est->secondary_currency) }}</flux:text>
+                    @endif
+                @endif
 
                 <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
                     @foreach ($methods as $method)
                         <button type="button" wire:click="$set('payMethod', '{{ $method->value }}')" wire:key="m-{{ $method->value }}"
                             @class([
                                 'flex flex-col items-center gap-1 rounded-xl border-2 p-3 text-sm font-medium transition',
-                                'border-brand-600 bg-brand-50 text-brand-800 dark:bg-brand-900/40 dark:text-brand-100' => $payMethod === $method->value,
+                                'border-[var(--color-accent)] bg-[color-mix(in_oklab,var(--color-accent)_12%,transparent)] text-zinc-900 dark:text-white' => $payMethod === $method->value,
                                 'border-zinc-200 dark:border-zinc-600' => $payMethod !== $method->value,
                             ])>
                             <flux:icon :name="$method->icon()" class="size-6" />
@@ -200,9 +226,12 @@
                 </div>
 
                 <flux:input wire:model.live.debounce.300ms="payAmount" type="number" step="any" min="0"
-                    :label="$payMethod === 'cash' ? 'Montant remis par le client' : 'Montant à encaisser'" class:input="text-2xl font-bold" />
+                    :label="($payMethod === 'cash' ? 'Montant remis par le client' : 'Montant à encaisser').($inSecondary ? ' ('.$est->secondary_currency.')' : '')" class:input="text-2xl font-bold" />
+                @if ($inSecondary && $tenderedLocal)
+                    <flux:text size="sm">Soit {{ money($tenderedLocal) }} au taux du jour.</flux:text>
+                @endif
 
-                @if ($payMethod === 'cash')
+                @if ($payMethod === 'cash' && ! $inSecondary)
                     @php
                         $balance = $order->balance();
                         $suggestions = collect([$balance, ceil($balance / 500) * 500, ceil($balance / 1000) * 1000, ceil($balance / 5000) * 5000, ceil($balance / 10000) * 10000])->unique()->filter(fn ($v) => $v > 0)->take(5);
@@ -215,13 +244,18 @@
                     @if (is_numeric($payAmount) && (float) $payAmount > $balance)
                         <flux:callout color="green" icon="banknotes">Monnaie à rendre : <strong>{{ money((float) $payAmount - $balance) }}</strong></flux:callout>
                     @endif
+                @elseif ($payMethod === 'cash')
+                    @if ($tenderedLocal && $tenderedLocal > $order->balance())
+                        <flux:callout color="green" icon="banknotes">Monnaie à rendre : <strong>{{ money($tenderedLocal - $order->balance()) }}</strong></flux:callout>
+                    @endif
                 @else
                     <flux:input wire:model="payReference" label="Référence (n° de transaction, chèque…)" placeholder="Facultatif" />
                 @endif
 
-                @if (is_numeric($payAmount) && (float) $payAmount < $order->balance() && (float) $payAmount > 0)
-                    <flux:callout color="amber" icon="papi-info">Paiement partiel : il restera {{ money($order->balance() - (float) $payAmount) }} à régler.</flux:callout>
+                @if ($tenderedLocal && $tenderedLocal < $order->balance() && $tenderedLocal > 0)
+                    <flux:callout color="amber" icon="papi-info">Paiement partiel : il restera {{ money($order->balance() - $tenderedLocal) }} à régler.</flux:callout>
                 @endif
+                <flux:error name="amount" />
 
                 <div class="flex justify-end gap-2">
                     <flux:modal.close><flux:button variant="ghost">Annuler</flux:button></flux:modal.close>

@@ -2,9 +2,9 @@
 
 use App\Http\Controllers\PrintController;
 use App\Livewire\Actions\Logout;
-use App\Livewire\Admin;
 use App\Livewire\Manager;
 use App\Livewire\Pos;
+use App\Livewire\Settings;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -13,7 +13,9 @@ Route::get('/', function () {
 
 Route::middleware(['auth', 'active'])->group(function () {
     Route::get('dashboard', fn () => redirect(auth()->user()->homeRoute()))->name('dashboard');
-    Route::view('profil', 'profile')->name('profile');
+    // Paramètres à onglets (?onglet=devise, utilisateurs, apparence…).
+    Route::livewire('parametres', Settings\Index::class)->name('settings');
+    Route::redirect('profil', '/parametres?onglet=informations')->name('profile');
 
     Route::post('deconnexion', function (Logout $logout) {
         $logout();
@@ -45,7 +47,7 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     // Administration de l'établissement.
     Route::middleware('role:admin')->prefix('admin')->name('admin.')->group(function () {
-        Route::livewire('etablissement', Admin\EstablishmentSettings::class)->name('establishment');
+        Route::redirect('etablissement', '/parametres?onglet=etablissement')->name('establishment');
     });
 
     // Documents imprimables (ticket 58/80 mm ou A4 : ?format=58|80|a4).
@@ -54,13 +56,15 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('commande/{order}', 'order')->name('order');
         Route::get('paiement/{payment}', 'payment')->name('payment');
         Route::get('cloture/{cashSession}', 'cashSession')->name('cash-session');
+        Route::get('facture/{order}', 'invoice')->name('invoice');
+        Route::get('devis/{order}', 'quote')->name('quote');
 
         Route::middleware('role:manager')->group(function () {
             Route::get('ventes', 'sales')->name('sales');
             Route::get('paiements', 'payments')->name('payments');
             Route::get('inventaire', 'inventory')->name('inventory');
             Route::get('mouvements', 'movements')->name('movements');
-            Route::get('statistiques', 'stats')->name('stats');
+            Route::get('statistiques', 'stats')->middleware('can:reports.view')->name('stats');
         });
     });
 });

@@ -16,15 +16,23 @@
                     <flux:menu.group heading="Reçu">
                         <flux:menu.item :href="route('print.receipt', ['order' => $order, 'format' => '58'])" target="_blank">Ticket 58 mm</flux:menu.item>
                         <flux:menu.item :href="route('print.receipt', ['order' => $order, 'format' => '80'])" target="_blank">Ticket 80 mm</flux:menu.item>
-                        <flux:menu.item :href="route('print.receipt', ['order' => $order, 'format' => 'a4'])" target="_blank">Facture A4</flux:menu.item>
+                        <flux:menu.item :href="route('print.receipt', ['order' => $order, 'format' => 'a4'])" target="_blank">Reçu A4</flux:menu.item>
                     </flux:menu.group>
+                    @if ($order->status !== \App\Enums\OrderStatus::Cancelled)
+                        <flux:menu.group heading="Documents commerciaux">
+                            @if ($order->status === \App\Enums\OrderStatus::Closed)
+                                <flux:menu.item icon="papi-paper" :href="route('print.invoice', $order)" target="_blank">Facture {{ $order->invoiceNumber() }}</flux:menu.item>
+                            @endif
+                            <flux:menu.item icon="papi-newspaper" :href="route('print.quote', $order)" target="_blank">Devis {{ $order->quoteNumber() }}</flux:menu.item>
+                        </flux:menu.group>
+                    @endif
                     <flux:menu.item :href="route('print.order', $order)" target="_blank">Bon de commande</flux:menu.item>
                 </flux:menu>
             </flux:dropdown>
             @if ($order->balance() > 0 && $order->status !== \App\Enums\OrderStatus::Cancelled)
                 <flux:modal.trigger name="pay"><flux:button variant="primary" icon="banknotes">Enregistrer un paiement</flux:button></flux:modal.trigger>
             @endif
-            @if ($order->status !== \App\Enums\OrderStatus::Cancelled && $order->payments->isEmpty())
+            @if ($order->status !== \App\Enums\OrderStatus::Cancelled && $order->payments->isEmpty() && auth()->user()->can('pos.cancel'))
                 <flux:modal.trigger name="cancel"><flux:button variant="danger" icon="papi-trash">Annuler</flux:button></flux:modal.trigger>
             @endif
         </div>

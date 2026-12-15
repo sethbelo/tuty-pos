@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\Permission;
 use App\Enums\Role;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -9,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Storage;
 
 class User extends Authenticatable
 {
@@ -17,6 +19,28 @@ class User extends Authenticatable
 
     protected $fillable = [
         'establishment_id', 'name', 'email', 'password', 'role', 'phone', 'is_active',
+        'job_title', 'avatar_path', 'permissions', 'preferences',
+    ];
+
+    /** Préférences d'affichage par défaut. */
+    public const PREFERENCE_DEFAULTS = [
+        'theme' => 'system',      // light | dark | system
+        'accent' => 'orange',     // couleur d'accent (voir resources/css/app.css)
+        'layout' => 'sidebar',    // sidebar | topbar
+        'density' => 'normal',    // compact | normal | large
+        'home' => 'auto',         // auto | pos | manager
+    ];
+
+    public const ACCENTS = [
+        'orange' => ['Orange TUTY', '#ea580c'],
+        'amber' => ['Ambre', '#d97706'],
+        'emerald' => ['Émeraude', '#059669'],
+        'teal' => ['Sarcelle', '#0d9488'],
+        'sky' => ['Ciel', '#0284c7'],
+        'indigo' => ['Indigo', '#4f46e5'],
+        'violet' => ['Violet', '#7c3aed'],
+        'rose' => ['Rose', '#e11d48'],
+        'zinc' => ['Graphite', '#3f3f46'],
     ];
 
     protected $hidden = [
@@ -31,6 +55,8 @@ class User extends Authenticatable
             'password' => 'hashed',
             'role' => Role::class,
             'is_active' => 'boolean',
+            'permissions' => 'array',
+            'preferences' => 'array',
         ];
     }
 
@@ -51,6 +77,35 @@ class User extends Authenticatable
         return $this->role->atLeast($role);
     }
 
+    /** Permissions effectives : celles de l'utilisateur si personnalisées, sinon celles de son rôle. */
+    public function permissionList(): array
+    {
+        if ($this->isAdmin()) {
+            return Permission::values();
+        }
+
+        return is_array($this->permissions)
+            ? Permission::sanitize($this->permissions, $this->role)
+            : ($this->establishment?->permissionsFor($this->role) ?? Permission::defaultsFor($this->role));
+    }
+
+    public function hasPermission(Permission|string $permission): bool
+    {
+        $permission = $permission instanceof Permission ? $permission : Permission::from($permission);
+
+        return $this->role->atLeast($permission->minRole()) && in_array($permission->value, $this->permissionList(), true);
+    }
+
+    public function preference(string $key): mixed
+    {
+        return ($this->preferences ?? [])[$key] ?? self::PREFERENCE_DEFAULTS[$key] ?? null;
+    }
+
+    public function avatarUrl(): ?string
+    {
+        return $this->avatar_path ? Storage::disk('public')->url($this->avatar_path) : null;
+    }
+
     public function isAdmin(): bool
     {
         return $this->role === Role::Admin;
@@ -68,6 +123,11 @@ class User extends Authenticatable
     /** Page d'accueil selon le rôle. */
     public function homeRoute(): string
     {
+        $home = $this->preference('home');
+        if ($home === 'pos') {
+            return route('pos');
+        }
+
         return $this->hasRole(Role::Manager) ? route('manager.dashboard') : route('pos');
     }
 

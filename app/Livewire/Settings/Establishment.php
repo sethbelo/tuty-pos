@@ -1,17 +1,15 @@
 <?php
 
-namespace App\Livewire\Admin;
+namespace App\Livewire\Settings;
 
+use App\Enums\Permission;
 use Flux\Flux;
 use Illuminate\Support\Facades\Storage;
-use Livewire\Attributes\Layout;
-use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
-#[Layout('layouts.app')]
-#[Title('Établissement & reçus')]
-class EstablishmentSettings extends Component
+/** Onglet « Établissement » : identité, coordonnées légales et logo. */
+class Establishment extends Component
 {
     use WithFileUploads;
 
@@ -23,29 +21,21 @@ class EstablishmentSettings extends Component
     public ?string $email = null;
     public ?string $tax_id = null;
     public ?string $registry_number = null;
-    public string $currency = 'FC';
-    public int $currency_decimals = 0;
-    public string $tax_rate = '0';
-    public ?string $receipt_header = null;
-    public ?string $receipt_footer = null;
-    public ?string $receipt_legal = null;
-    public string $receipt_format = '80';
-    public bool $receipt_show_logo = true;
 
     public $logo;
 
     public function mount(): void
     {
-        $e = auth()->user()->establishment;
-        $this->fill($e->only([
-            'name', 'legal_name', 'address', 'city', 'phone', 'email', 'tax_id', 'registry_number', 'currency',
-            'currency_decimals', 'receipt_header', 'receipt_footer', 'receipt_legal', 'receipt_format', 'receipt_show_logo',
+        $this->authorize(Permission::SettingsManage->value);
+        $this->fill(auth()->user()->establishment->only([
+            'name', 'legal_name', 'address', 'city', 'phone', 'email', 'tax_id', 'registry_number',
         ]));
-        $this->tax_rate = (string) (float) $e->tax_rate;
     }
 
     public function save(): void
     {
+        $this->authorize(Permission::SettingsManage->value);
+
         $data = $this->validate([
             'name' => ['required', 'string', 'max:255'],
             'legal_name' => ['nullable', 'string', 'max:255'],
@@ -55,16 +45,8 @@ class EstablishmentSettings extends Component
             'email' => ['nullable', 'email', 'max:255'],
             'tax_id' => ['nullable', 'string', 'max:100'],
             'registry_number' => ['nullable', 'string', 'max:100'],
-            'currency' => ['required', 'string', 'max:10'],
-            'currency_decimals' => ['required', 'integer', 'between:0,3'],
-            'tax_rate' => ['required', 'numeric', 'between:0,100'],
-            'receipt_header' => ['nullable', 'string', 'max:500'],
-            'receipt_footer' => ['nullable', 'string', 'max:500'],
-            'receipt_legal' => ['nullable', 'string', 'max:1000'],
-            'receipt_format' => ['required', 'in:58,80,a4'],
-            'receipt_show_logo' => ['boolean'],
             'logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg,svg,webp', 'max:1024'],
-        ], [], ['name' => 'nom', 'currency' => 'devise', 'tax_rate' => 'taux de taxe']);
+        ], [], ['name' => 'nom commercial', 'email' => 'e-mail', 'phone' => 'téléphone']);
 
         $establishment = auth()->user()->establishment;
         unset($data['logo']);
@@ -78,11 +60,12 @@ class EstablishmentSettings extends Component
         }
 
         $establishment->update($data);
-        Flux::toast('Paramètres enregistrés.', variant: 'success');
+        Flux::toast('Informations de l\'établissement enregistrées.', variant: 'success');
     }
 
     public function removeLogo(): void
     {
+        $this->authorize(Permission::SettingsManage->value);
         $establishment = auth()->user()->establishment;
         if ($establishment->logo_path) {
             Storage::disk('public')->delete($establishment->logo_path);
@@ -93,9 +76,6 @@ class EstablishmentSettings extends Component
 
     public function render()
     {
-        return view('livewire.admin.establishment-settings', [
-            'establishment' => auth()->user()->establishment,
-            'sampleOrder' => \App\Models\Order::where('status', 'closed')->latest('closed_at')->first(),
-        ]);
+        return view('livewire.settings.establishment', ['establishment' => auth()->user()->establishment->fresh()]);
     }
 }

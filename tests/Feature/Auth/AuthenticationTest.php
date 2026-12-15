@@ -59,7 +59,7 @@ test('navigation sidebar is rendered after login', function () {
     $user = User::factory()->manager()->create();
 
     $this->actingAs($user)
-        ->get(route('profile'))
+        ->get(route('settings'))
         ->assertOk()
         ->assertSee('Se déconnecter')
         ->assertSee('Tableau de bord');

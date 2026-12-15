@@ -42,3 +42,47 @@
 }
 
 [x-cloak] { display: none !important; }
+
+/*
+ * Couleurs d'accent au choix de l'utilisateur (Paramètres › Interface & thème).
+ * <html data-accent="…"> ; hors des couches pour primer sur le thème par défaut.
+ */
+[data-accent="amber"] { --color-accent: #d97706; --color-accent-content: #b45309; --color-accent-foreground: #fff; }
+[data-accent="emerald"] { --color-accent: #059669; --color-accent-content: #047857; --color-accent-foreground: #fff; }
+[data-accent="teal"] { --color-accent: #0d9488; --color-accent-content: #0f766e; --color-accent-foreground: #fff; }
+[data-accent="sky"] { --color-accent: #0284c7; --color-accent-content: #0369a1; --color-accent-foreground: #fff; }
+[data-accent="indigo"] { --color-accent: #4f46e5; --color-accent-content: #4338ca; --color-accent-foreground: #fff; }
+[data-accent="violet"] { --color-accent: #7c3aed; --color-accent-content: #6d28d9; --color-accent-foreground: #fff; }
+[data-accent="rose"] { --color-accent: #e11d48; --color-accent-content: #be123c; --color-accent-foreground: #fff; }
+[data-accent="zinc"] { --color-accent: #3f3f46; --color-accent-content: #27272a; --color-accent-foreground: #fff; }
+
+.dark[data-accent="amber"] { --color-accent: #f59e0b; --color-accent-content: #fbbf24; --color-accent-foreground: #1c1917; }
+.dark[data-accent="emerald"] { --color-accent: #10b981; --color-accent-content: #34d399; --color-accent-foreground: #fff; }
+.dark[data-accent="teal"] { --color-accent: #14b8a6; --color-accent-content: #2dd4bf; --color-accent-foreground: #fff; }
+.dark[data-accent="sky"] { --color-accent: #0ea5e9; --color-accent-content: #38bdf8; --color-accent-foreground: #fff; }
+.dark[data-accent="indigo"] { --color-accent: #6366f1; --color-accent-content: #818cf8; --color-accent-foreground: #fff; }
+.dark[data-accent="violet"] { --color-accent: #8b5cf6; --color-accent-content: #a78bfa; --color-accent-foreground: #fff; }
+.dark[data-accent="rose"] { --color-accent: #f43f5e; --color-accent-content: #fb7185; --color-accent-foreground: #fff; }
+.dark[data-accent="zinc"] { --color-accent: #e4e4e7; --color-accent-content: #f4f4f5; --color-accent-foreground: #18181b; }
+
+/* La palette « brand » (prix, sélections, cartes) suit la couleur d'accent choisie. */
+[data-accent="amber"] { --tuty-base: #d97706; }
+[data-accent="emerald"] { --tuty-base: #059669; }
+[data-accent="teal"] { --tuty-base: #0d9488; }
+[data-accent="sky"] { --tuty-base: #0284c7; }
+[data-accent="indigo"] { --tuty-base: #4f46e5; }
+[data-accent="violet"] { --tuty-base: #7c3aed; }
+[data-accent="rose"] { --tuty-base: #e11d48; }
+[data-accent="zinc"] { --tuty-base: #3f3f46; }
+[data-accent]:not([data-accent="orange"]) {
+    --color-brand-50: color-mix(in oklab, var(--tuty-base) 8%, white);
+    --color-brand-100: color-mix(in oklab, var(--tuty-base) 16%, white);
+    --color-brand-200: color-mix(in oklab, var(--tuty-base) 32%, white);
+    --color-brand-300: color-mix(in oklab, var(--tuty-base) 52%, white);
+    --color-brand-400: color-mix(in oklab, var(--tuty-base) 76%, white);
+    --color-brand-500: color-mix(in oklab, var(--tuty-base) 88%, white);
+    --color-brand-600: var(--tuty-base);
+    --color-brand-700: color-mix(in oklab, var(--tuty-base) 82%, black);
+    --color-brand-800: color-mix(in oklab, var(--tuty-base) 64%, black);
+    --color-brand-900: color-mix(in oklab, var(--tuty-base) 48%, black);
+}

@@ -13,7 +13,9 @@
                     <flux:menu.item :href="route('print.inventory', ['format' => '80'])" target="_blank">État du stock (80 mm)</flux:menu.item>
                 </flux:menu>
             </flux:dropdown>
-            <flux:button variant="primary" icon="papi-plus" wire:click="create">Nouveau produit</flux:button>
+            @can('stock.manage')
+                <flux:button variant="primary" icon="papi-plus" wire:click="create">Nouveau produit</flux:button>
+            @endcan
         </div>
     </div>
 
@@ -62,6 +64,7 @@
                     </flux:table.cell>
                     <flux:table.cell align="end">{{ $p->track_stock ? qty($p->alert_threshold) : '—' }}</flux:table.cell>
                     <flux:table.cell align="end">
+                        @can('stock.manage')
                         <flux:dropdown align="end">
                             <flux:button size="sm" variant="ghost" icon="ellipsis-horizontal" />
                             <flux:menu>
@@ -78,6 +81,7 @@
                                 @endif
                             </flux:menu>
                         </flux:dropdown>
+                        @endcan
                     </flux:table.cell>
                 </flux:table.row>
             @empty

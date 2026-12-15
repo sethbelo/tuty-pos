@@ -52,12 +52,14 @@ class Inventory extends Component
 
     public function create(): void
     {
+        $this->authorize('stock.manage');
         $this->resetForm();
         Flux::modal('product')->show();
     }
 
     public function edit(int $id): void
     {
+        $this->authorize('stock.manage');
         $p = Product::findOrFail($id);
         $this->editingId = $p->id;
         $this->fill([
@@ -72,6 +74,7 @@ class Inventory extends Component
 
     public function save(StockService $stock): void
     {
+        $this->authorize('stock.manage');
         $data = $this->validate([
             'name' => ['required', 'string', 'max:255'],
             'sku' => ['nullable', 'string', 'max:64'],
@@ -108,6 +111,7 @@ class Inventory extends Component
 
     public function openMovement(int $id, string $type = 'in'): void
     {
+        $this->authorize('stock.manage');
         $this->movementProductId = Product::findOrFail($id)->id;
         $this->movementType = $type;
         $this->movementQty = $type === 'adjustment' ? (string) (float) Product::find($id)->stock_quantity : '';
@@ -118,6 +122,7 @@ class Inventory extends Component
 
     public function saveMovement(StockService $stock): void
     {
+        $this->authorize('stock.manage');
         $this->validate([
             'movementType' => ['required', 'in:in,out,adjustment'],
             'movementQty' => ['required', 'numeric', $this->movementType === 'adjustment' ? 'min:0' : 'gt:0'],
@@ -139,6 +144,7 @@ class Inventory extends Component
 
     public function delete(int $id): void
     {
+        $this->authorize('stock.manage');
         $product = Product::findOrFail($id);
         $product->update(['is_active' => false]);
         Flux::toast('Produit désactivé (son historique est conservé).');
