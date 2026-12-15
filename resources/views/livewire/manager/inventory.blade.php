@@ -100,6 +100,7 @@
                     @foreach ($categories as $c)<flux:select.option :value="$c->id">{{ $c->name }}</flux:select.option>@endforeach
                 </flux:select>
                 <flux:input wire:model="sku" label="Code / référence" />
+                <flux:input wire:model="barcode" label="Code-barres / QR code" placeholder="Scannez ou saisissez le code" description="Lu par la douchette ou la caméra en caisse." />
                 <flux:input wire:model="price" type="number" step="any" min="0" label="Prix de vente TTC" required />
                 <flux:input wire:model="cost" type="number" step="any" min="0" label="Coût d'achat" />
                 <flux:input wire:model="unit" label="Unité" placeholder="unité, bouteille, kg…" />

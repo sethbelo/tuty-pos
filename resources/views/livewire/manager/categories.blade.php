@@ -12,7 +12,9 @@
             <div class="flex items-center gap-3 px-4 py-3" wire:key="c-{{ $c->id }}">
                 <span class="size-4 rounded-full bg-{{ $c->color }}-500"></span>
                 <div class="flex-1">
-                    <div class="font-medium">{{ $c->name }}</div>
+                    <div class="flex items-center gap-2 font-medium">{{ $c->name }}
+                        @if ($c->sends_to_kitchen)<flux:badge size="sm" color="sky" icon="papi-cutlery">Cuisine</flux:badge>@endif
+                    </div>
                     <div class="text-xs text-zinc-500">{{ $c->products_count }} produit(s) · ordre {{ $c->position }}</div>
                 </div>
                 <flux:button size="sm" variant="ghost" icon="papi-pen" wire:click="edit({{ $c->id }})" aria-label="Modifier" />
@@ -28,6 +30,7 @@
             <flux:heading size="lg">{{ $editingId ? 'Modifier la catégorie' : 'Nouvelle catégorie' }}</flux:heading>
             <flux:input wire:model="name" label="Nom" required />
             <flux:input wire:model="position" type="number" min="0" label="Ordre d'affichage" />
+            <flux:switch wire:model="sends_to_kitchen" label="Envoyée en cuisine" description="Les articles de cette catégorie partent en cuisine dès l'envoi de la commande, et attendent la validation de la cuisine." />
             <div>
                 <flux:label>Couleur</flux:label>
                 <div class="mt-2 flex flex-wrap gap-2">

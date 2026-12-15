@@ -121,6 +121,7 @@
                         </button>
                     @endforeach
                 </nav>
+                <x-barcode-scanner />
                 <div class="w-56 shrink-0 max-sm:w-40">
                     <flux:input wire:model.live.debounce.250ms="search" icon="papi-search" size="sm" placeholder="Produit ou code…" clearable aria-label="Rechercher un produit" />
                 </div>
@@ -152,18 +153,26 @@
         <aside class="flex min-h-[32rem] flex-col border-zinc-200 bg-white max-lg:border-t lg:min-h-0 lg:border-s dark:border-zinc-700 dark:bg-zinc-950" aria-label="Panier et salle">
             {{-- Onglets --}}
             <div class="shrink-0 border-b border-zinc-200 p-2 dark:border-zinc-700">
-                <div class="grid grid-cols-3 gap-1 rounded-lg bg-zinc-100 p-1 dark:bg-zinc-900" role="tablist" aria-label="Panneau">
-                    @foreach (['cart' => ['Panier', 'papi-cutlery', $order ? qty($order->items->sum('quantity')) : null], 'orders' => ['En cours', 'papi-tasks', $this->openOrders->count()], 'tables' => ['Tables', 'papi-chair', (string) $availability['freeTables']]] as $key => [$label, $icon, $badge])
+                @php
+                    $kitchenActive = $this->kitchenTickets->filter(fn ($t) => in_array($t->status, \App\Enums\KitchenStatus::active(), true));
+                    $kitchenReady = $kitchenActive->where('status', \App\Enums\KitchenStatus::Ready)->count();
+                @endphp
+                <div class="grid grid-cols-4 gap-1 rounded-lg bg-zinc-100 p-1 dark:bg-zinc-900" role="tablist" aria-label="Panneau" wire:poll.15s.visible>
+                    @foreach (['cart' => ['Panier', 'papi-cutlery', $order ? qty($order->items->sum('quantity')) : null], 'orders' => ['En cours', 'papi-tasks', $this->openOrders->count()], 'kitchen' => ['Cuisine', 'papi-cutlery', $kitchenActive->count()], 'tables' => ['Tables', 'papi-chair', (string) $availability['freeTables']]] as $key => [$label, $icon, $badge])
                         <button type="button" role="tab" aria-selected="{{ $panel === $key ? 'true' : 'false' }}" wire:click="showPanel('{{ $key }}')"
                             @class([
                                 'flex items-center justify-center gap-1.5 rounded-md px-2 py-2 text-sm font-medium transition',
                                 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-700 dark:text-white' => $panel === $key,
                                 'text-zinc-500 hover:text-zinc-800 dark:hover:text-white' => $panel !== $key,
                             ])>
-                            <flux:icon :icon="$icon" class="size-4" />
+                            <flux:icon :icon="$icon" class="size-4 max-xl:hidden" />
                             <span>{{ $label }}</span>
-                            @if ($badge !== null && $badge !== '0')
-                                <span class="rounded-full bg-zinc-200 px-1.5 text-[11px] font-semibold text-zinc-700 dark:bg-zinc-600 dark:text-zinc-100">{{ $badge }}</span>
+                            @if ($badge !== null && $badge !== '0' && $badge !== 0)
+                                <span @class([
+                                    'rounded-full px-1.5 text-[11px] font-semibold',
+                                    'bg-emerald-500 text-white' => $key === 'kitchen' && $kitchenReady > 0,
+                                    'bg-zinc-200 text-zinc-700 dark:bg-zinc-600 dark:text-zinc-100' => ! ($key === 'kitchen' && $kitchenReady > 0),
+                                ])>{{ $badge }}</span>
                             @endif
                         </button>
                     @endforeach
@@ -182,7 +191,7 @@
                                         <span class="flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-white" style="background-color: var(--color-{{ $order->table->room->color }}-500)">{{ $order->table->room->name }}</span>
                                     @endif
                                 </div>
-                                <flux:text class="text-xs">{{ $order->reference() }} · ouverte à {{ $order->created_at->format('H:i') }} ({{ $elapsed($order->created_at) }})</flux:text>
+                                <flux:text class="text-xs">{{ $order->reference() }} · ouverte à {{ $order->created_at->format('H:i') }} ({{ $elapsed($order->created_at) }}){{ $order->waiter ? ' · '.$order->waiter->name : '' }}</flux:text>
                             </div>
                             <div class="flex items-center gap-1">
                                 <flux:badge size="sm" :color="$order->payment_status->color()">{{ $order->payment_status->label() }}</flux:badge>
@@ -236,7 +245,17 @@
                             <div class="flex items-center gap-3 px-4 py-2.5" wire:key="item-{{ $item->id }}">
                                 <div class="min-w-0 flex-1">
                                     <div class="truncate text-sm font-medium text-zinc-800 dark:text-white">{{ $item->name }}</div>
-                                    <div class="text-xs text-zinc-500">{{ money($item->unit_price) }} / u</div>
+                                    <div class="flex flex-wrap items-center gap-x-2 text-xs text-zinc-500">
+                                        <span>{{ money($item->unit_price) }} / u</span>
+                                        @if ($item->notes)<span class="italic">« {{ $item->notes }} »</span>@endif
+                                        @if ($item->product?->category?->sends_to_kitchen)
+                                            @if ($item->unsentQuantity() > 0)
+                                                <span class="font-medium text-amber-600 dark:text-amber-400">{{ qty($item->unsentQuantity()) }} à envoyer</span>
+                                            @else
+                                                <span class="text-sky-600 dark:text-sky-400">En cuisine</span>
+                                            @endif
+                                        @endif
+                                    </div>
                                 </div>
                                 <div class="flex items-center gap-1">
                                     <flux:button size="xs" icon="papi-minus" wire:click="decrement({{ $item->id }})" aria-label="Retirer un {{ $item->name }}" />
@@ -269,6 +288,11 @@
                                 @if ($equivalent = money_secondary($order->balance()))<span class="block text-sm text-zinc-500">{{ $equivalent }}</span>@endif
                             </span>
                         </div>
+                        @if ($this->unsentKitchen > 0)
+                            <flux:button class="mt-3 w-full" icon="papi-cutlery" wire:click="sendToKitchen">
+                                Envoyer en cuisine ({{ qty($this->unsentKitchen) }})
+                            </flux:button>
+                        @endif
                         <div class="grid grid-cols-2 gap-2 pt-3">
                             <flux:button class="h-14 text-base" icon="papi-paper"
                                 :href="route('print.receipt', ['order' => $order, 'format' => '80', 'auto' => 1])" target="_blank"
@@ -315,8 +339,13 @@
                                     {{ $open->table ? $open->table->room->name.' · '.$open->table->name : 'À emporter' }}
                                 </span>
                                 <span class="block truncate text-xs text-zinc-500">
-                                    {{ $open->reference() }} · {{ $open->items_count }} article(s) · {{ $elapsed($open->created_at) }} · {{ $open->user?->name }}
+                                    {{ $open->reference() }} · {{ $open->items_count }} article(s) · {{ $elapsed($open->created_at) }} · {{ $open->waiter?->name ?? $open->user?->name }}
                                 </span>
+                                @if ($last = $open->kitchenTickets->first())
+                                    <span class="mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium {{ $last->status->badgeClasses() }}">
+                                        <span class="size-1.5 rounded-full {{ $last->status->dotClass() }}"></span>Cuisine : {{ $last->status->shortLabel() }}
+                                    </span>
+                                @endif
                             </span>
                             <span class="text-end">
                                 <span class="block text-sm font-bold">{{ money($open->total) }}</span>
@@ -329,6 +358,28 @@
                         <div class="flex h-full flex-col items-center justify-center gap-2 p-8 text-center text-zinc-400">
                             <flux:icon.papi-tasks class="size-10" />
                             <p class="text-sm">Aucune commande en cours.</p>
+                        </div>
+                    @endforelse
+                </div>
+
+            @elseif ($panel === 'kitchen')
+                {{-- ----- Commandes envoyées en cuisine ----- --}}
+                <div class="shrink-0 space-y-2 px-4 pt-3">
+                    <flux:text size="sm">Bons envoyés en cuisine aujourd'hui. La liste se met à jour toute seule.</flux:text>
+                    <x-kitchen-legend />
+                </div>
+                <div class="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
+                    @forelse ($this->kitchenTickets as $ticket)
+                        <x-kitchen-ticket-card :ticket="$ticket" compact wire:key="kt-{{ $ticket->id }}">
+                            @if ($ticket->status === \App\Enums\KitchenStatus::Ready)
+                                <flux:button size="sm" variant="primary" icon="papi-check" wire:click="markServed({{ $ticket->id }})">Servie</flux:button>
+                            @endif
+                            <flux:button size="sm" variant="ghost" wire:click="loadOrder({{ $ticket->order_id }})">Ouvrir</flux:button>
+                        </x-kitchen-ticket-card>
+                    @empty
+                        <div class="flex h-full flex-col items-center justify-center gap-2 p-8 text-center text-zinc-400">
+                            <flux:icon.papi-cutlery class="size-10" />
+                            <p class="text-sm">Aucun bon envoyé en cuisine aujourd'hui.</p>
                         </div>
                     @endforelse
                 </div>

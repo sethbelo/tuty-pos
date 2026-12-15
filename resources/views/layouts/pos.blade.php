@@ -1,11 +1,12 @@
 @php
     // Mise en page « caisse » : plein écran, sans menu latéral ni barre de l'application.
+    // Aussi utilisée par l'écran de connexion par code PIN (sans utilisateur connecté).
     $user = auth()->user();
-    $theme = $user->preference('theme');
-    $fontSize = ['compact' => '15px', 'large' => '17px'][$user->preference('density')] ?? null;
+    $theme = $user?->preference('theme') ?? 'system';
+    $fontSize = ['compact' => '15px', 'large' => '17px'][$user?->preference('density')] ?? null;
 @endphp
 <!DOCTYPE html>
-<html lang="fr" data-accent="{{ $user->preference('accent') }}" @if ($fontSize) style="font-size: {{ $fontSize }}" @endif>
+<html lang="fr" data-accent="{{ $user?->preference('accent') ?? 'orange' }}" @if ($fontSize) style="font-size: {{ $fontSize }}" @endif>
 <head>
     <script>
         (() => {

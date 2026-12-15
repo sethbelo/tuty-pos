@@ -56,7 +56,8 @@ class Users extends Component
     {
         return view('livewire.settings.users', [
             'permissions' => collect(Permission::cases())->groupBy(fn (Permission $p) => $p->group()),
-            'roles' => Role::cases(),
+            // Serveurs et cuisine n'ont aucune permission de caisse ou de gestion.
+            'roles' => array_values(array_filter(Role::cases(), fn (Role $r) => ! $r->isService())),
         ]);
     }
 }

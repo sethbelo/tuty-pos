@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\KitchenStatus;
 use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Enums\PaymentMethod;
@@ -48,7 +49,11 @@ class OrderService
         });
     }
 
-    public function addProduct(Order $order, Product $product, float $quantity = 1): OrderItem
+    /**
+     * Ajoute un article. Une ligne avec une remarque (« sans piment »…) reste
+     * séparée ; sinon la quantité s'ajoute à la ligne existante.
+     */
+    public function addProduct(Order $order, Product $product, float $quantity = 1, ?string $notes = null): OrderItem
     {
         $this->ensureOpen($order);
 
@@ -56,7 +61,8 @@ class OrderService
             abort(404);
         }
 
-        $item = $order->items()->where('product_id', $product->id)->whereNull('notes')->first();
+        $notes = filled($notes) ? mb_substr(trim($notes), 0, 255) : null;
+        $item = $notes ? null : $order->items()->where('product_id', $product->id)->whereNull('notes')->first();
 
         if ($item) {
             $item->quantity = (float) $item->quantity + $quantity;
@@ -69,6 +75,7 @@ class OrderService
                 'unit_price' => $product->price,
                 'quantity' => $quantity,
                 'total' => round((float) $product->price * $quantity, 2),
+                'notes' => $notes,
             ]);
         }
 
@@ -128,7 +135,7 @@ class OrderService
      */
     /**
      * @param  array{currency: string, foreign_amount: float, exchange_rate: float}|null  $foreign
-     *         paiement reçu en devise secondaire ($amount est alors déjà converti en devise principale)
+     *                                                                                              paiement reçu en devise secondaire ($amount est alors déjà converti en devise principale)
      */
     public function pay(Order $order, User $user, PaymentMethod $method, float $amount, ?string $reference = null, ?array $foreign = null): Payment
     {
@@ -220,6 +227,10 @@ class OrderService
                     }
                 }
             }
+
+            // Les bons encore en cuisine sont arrêtés.
+            $order->kitchenTickets()->whereIn('status', [KitchenStatus::Pending, KitchenStatus::Preparing])
+                ->update(['status' => KitchenStatus::Rejected, 'reject_reason' => 'Commande annulée', 'updated_at' => now()]);
 
             $order->forceFill([
                 'status' => OrderStatus::Cancelled,

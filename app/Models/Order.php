@@ -16,7 +16,7 @@ class Order extends Model
     use BelongsToEstablishment, HasFactory;
 
     protected $fillable = [
-        'establishment_id', 'number', 'dining_table_id', 'user_id', 'cash_session_id', 'type', 'status',
+        'establishment_id', 'number', 'dining_table_id', 'user_id', 'waiter_id', 'cash_session_id', 'type', 'status',
         'payment_status', 'customer_name', 'guests', 'subtotal', 'discount', 'tax_amount', 'total',
         'amount_paid', 'notes', 'closed_at',
     ];
@@ -54,6 +54,17 @@ class Order extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** Serveur·se qui a pris la commande en salle. */
+    public function waiter(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'waiter_id');
+    }
+
+    public function kitchenTickets(): HasMany
+    {
+        return $this->hasMany(KitchenTicket::class)->latest('id');
     }
 
     public function cashSession(): BelongsTo

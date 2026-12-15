@@ -31,6 +31,8 @@ Pour revenir à SQLite : `DB_CONNECTION=sqlite` et commenter les autres lignes `
 | Gérant | gerant@tuty.test | /gerant (tableau de bord, ventes, paiements, stock, salles, personnel, clôtures, rapports) |
 | Caissière | caisse@tuty.test | /caisse (caisse déjà ouverte) |
 | Caissier | caisse2@tuty.test | /caisse |
+| Serveuse (Sarah) | code PIN `123456` | /service/code/le-baobab → écran serveurs |
+| Cuisine | code PIN `654321` | /service/code/le-baobab → écran cuisine |
 | Autre établissement | admin@terrasse.test | « Bar La Terrasse » (test d'isolation) |
 
 ## Rôles

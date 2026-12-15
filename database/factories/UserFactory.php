@@ -2,9 +2,9 @@
 
 namespace Database\Factories;
 
-use App\Models\User;
 use App\Enums\Role;
 use App\Models\Establishment;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -51,6 +51,16 @@ class UserFactory extends Factory
     public function cashier(): static
     {
         return $this->state(['role' => Role::Cashier]);
+    }
+
+    public function waiter(): static
+    {
+        return $this->state(fn () => ['role' => Role::Waiter]);
+    }
+
+    public function kitchen(): static
+    {
+        return $this->state(fn () => ['role' => Role::Kitchen]);
     }
 
     public function of(Establishment $establishment): static

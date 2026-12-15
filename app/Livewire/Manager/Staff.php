@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Models\User;
 use Flux\Flux;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Livewire\Attributes\Layout;
@@ -24,12 +25,19 @@ use Livewire\Component;
 class Staff extends Component
 {
     public ?int $editingId = null;
+
     public string $name = '';
+
     public string $email = '';
+
     public ?string $phone = null;
+
     public string $role = 'cashier';
+
     public string $password = '';
+
     public bool $is_active = true;
+
     public ?string $job_title = null;
 
     /** Affiché dans un onglet des paramètres plutôt qu'en page complète. */
@@ -37,6 +45,7 @@ class Staff extends Component
 
     /** Permissions personnalisées (administrateur uniquement). */
     public bool $customPermissions = false;
+
     public array $userPermissions = [];
 
     public function mount(): void
@@ -44,9 +53,14 @@ class Staff extends Component
         $this->authorize(Permission::StaffManage->value);
     }
 
+    /** Code PIN généré, affiché une seule fois. */
+    public ?string $revealedPin = null;
+
+    public ?string $revealedFor = null;
+
     public function assignableRoles(): array
     {
-        return auth()->user()->isAdmin() ? Role::cases() : [Role::Cashier];
+        return auth()->user()->isAdmin() ? Role::cases() : [Role::Cashier, Role::Waiter, Role::Kitchen];
     }
 
     public function canManage(User $target): bool
@@ -54,7 +68,7 @@ class Staff extends Component
         $me = auth()->user();
 
         return $target->establishment_id === $me->establishment_id
-            && ($me->isAdmin() || $target->role === Role::Cashier);
+            && ($me->isAdmin() || in_array($target->role, [Role::Cashier, Role::Waiter, Role::Kitchen], true));
     }
 
     private function findManageable(int $id): User
@@ -110,13 +124,15 @@ class Staff extends Component
         $this->authorize(Permission::StaffManage->value);
 
         $allowed = array_map(fn (Role $r) => $r->value, $this->assignableRoles());
+        // Serveurs et cuisine se connectent par code PIN : e-mail et mot de passe facultatifs.
+        $service = Role::tryFrom($this->role)?->isService() ?? false;
 
         $data = $this->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($this->editingId)],
+            'email' => [$service ? 'nullable' : 'required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($this->editingId)],
             'phone' => ['nullable', 'string', 'max:40'],
             'role' => ['required', Rule::in($allowed)],
-            'password' => [$this->editingId ? 'nullable' : 'required', Password::min(8)],
+            'password' => [$this->editingId || $service ? 'nullable' : 'required', Password::min(8)],
             'is_active' => ['boolean'],
             'job_title' => ['nullable', 'string', 'max:100'],
         ], [], ['name' => 'nom', 'role' => 'rôle', 'phone' => 'téléphone', 'job_title' => 'poste']);
@@ -134,20 +150,61 @@ class Staff extends Component
                 : null;
         }
 
-        if (blank($data['password'])) {
+        $data['email'] = $data['email'] ?: null;
+        if (blank($data['password']) && $service && ! $this->editingId) {
+            // Mot de passe aléatoire : le compte ne se connecte que par code PIN.
+            $data['password'] = Hash::make(Str::random(40));
+        } elseif (blank($data['password'])) {
             unset($data['password']);
         } else {
             $data['password'] = Hash::make($data['password']);
         }
 
         if ($this->editingId) {
-            $this->findManageable($this->editingId)->update($data);
+            $user = $this->findManageable($this->editingId);
+            $user->update($data);
+            if (! $user->role->canHavePin() && $user->hasPin()) {
+                $user->forceFill(['pin_hash' => null])->save();
+            }
         } else {
-            User::create($data + ['establishment_id' => auth()->user()->establishment_id, 'email_verified_at' => now()]);
+            $user = User::create($data + ['establishment_id' => auth()->user()->establishment_id, 'email_verified_at' => now()]);
         }
 
         Flux::modal('staff')->close();
         Flux::toast('Compte enregistré.', variant: 'success');
+
+        // Un nouveau serveur ou cuisinier reçoit tout de suite son code.
+        if ($service && ! $user->hasPin()) {
+            $this->generatePin($user->id);
+        }
+    }
+
+    /** Crée (ou remplace) le code PIN à 6 chiffres d'un compte de service ou de caisse. */
+    public function generatePin(int $id): void
+    {
+        $this->authorize(Permission::StaffManage->value);
+        $user = $this->findManageable($id);
+        if (! $user->role->canHavePin()) {
+            Flux::toast('Les codes PIN sont réservés aux serveurs, à la cuisine et aux caissiers.', variant: 'danger');
+
+            return;
+        }
+        $this->revealedPin = $user->regeneratePin();
+        $this->revealedFor = $user->name;
+        Flux::modal('pin')->show();
+    }
+
+    public function revokePin(int $id): void
+    {
+        $this->authorize(Permission::StaffManage->value);
+        $this->findManageable($id)->forceFill(['pin_hash' => null])->save();
+        Flux::toast('Code PIN supprimé.');
+    }
+
+    public function closePin(): void
+    {
+        $this->reset('revealedPin', 'revealedFor');
+        Flux::modal('pin')->close();
     }
 
     public function toggleActive(int $id): void
@@ -166,7 +223,7 @@ class Staff extends Component
     public function render()
     {
         $users = User::where('establishment_id', auth()->user()->establishment_id)
-            ->orderByRaw("CASE role WHEN 'admin' THEN 1 WHEN 'manager' THEN 2 ELSE 3 END")
+            ->orderByRaw("CASE role WHEN 'admin' THEN 1 WHEN 'manager' THEN 2 WHEN 'cashier' THEN 3 WHEN 'waiter' THEN 4 ELSE 5 END")
             ->orderBy('name')
             ->get();
 

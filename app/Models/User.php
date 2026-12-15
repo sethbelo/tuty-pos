@@ -22,6 +22,9 @@ class User extends Authenticatable
         'job_title', 'avatar_path', 'permissions', 'preferences',
     ];
 
+    /** Longueur du code PIN de service. */
+    public const PIN_LENGTH = 6;
+
     /** Préférences d'affichage par défaut. */
     public const PREFERENCE_DEFAULTS = [
         'theme' => 'system',      // light | dark | system
@@ -46,6 +49,7 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'pin_hash',
     ];
 
     protected function casts(): array
@@ -120,9 +124,56 @@ class User extends Authenticatable
             ->first();
     }
 
+    /**
+     * Empreinte d'un code PIN. Déterministe (HMAC avec la clé de l'application)
+     * pour retrouver le compte sans parcourir tout le personnel, et propre à
+     * l'établissement : le même code peut exister ailleurs.
+     */
+    public static function pinFingerprint(int $establishmentId, string $pin): string
+    {
+        return hash_hmac('sha256', $establishmentId.':'.$pin, (string) config('app.key'));
+    }
+
+    /** Attribue un nouveau code PIN aléatoire et unique, et le renvoie en clair (affiché une seule fois). */
+    public function regeneratePin(): string
+    {
+        do {
+            $pin = str_pad((string) random_int(0, 10 ** self::PIN_LENGTH - 1), self::PIN_LENGTH, '0', STR_PAD_LEFT);
+            $hash = self::pinFingerprint($this->establishment_id, $pin);
+        } while (self::where('pin_hash', $hash)->exists() || preg_match('/^(\d)\1+$/', $pin));
+
+        $this->forceFill(['pin_hash' => $hash])->save();
+
+        return $pin;
+    }
+
+    public function hasPin(): bool
+    {
+        return filled($this->pin_hash);
+    }
+
+    /** Écran de prise de commande des serveurs : serveurs, caissiers et au-dessus. */
+    public function canUseWaiterScreen(): bool
+    {
+        return $this->role === Role::Waiter || $this->role->atLeast(Role::Cashier);
+    }
+
+    /** Écran cuisine : la cuisine, les gérants et les administrateurs. */
+    public function canUseKitchenScreen(): bool
+    {
+        return $this->role === Role::Kitchen || $this->role->atLeast(Role::Manager);
+    }
+
     /** Page d'accueil selon le rôle. */
     public function homeRoute(): string
     {
+        if ($this->role === Role::Waiter) {
+            return route('service.waiter');
+        }
+        if ($this->role === Role::Kitchen) {
+            return route('service.kitchen');
+        }
+
         $home = $this->preference('home');
         if ($home === 'pos') {
             return route('pos');

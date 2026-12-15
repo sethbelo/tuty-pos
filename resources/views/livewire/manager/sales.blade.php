@@ -56,7 +56,10 @@
                     <flux:table.cell class="font-semibold"><flux:link :href="route('manager.orders.show', $order)" wire:navigate>{{ $order->reference() }}</flux:link></flux:table.cell>
                     <flux:table.cell>{{ $order->created_at->format('d/m/Y H:i') }}</flux:table.cell>
                     <flux:table.cell>{{ $order->table ? $order->table->room->name.' · '.$order->table->name : $order->type->label() }}</flux:table.cell>
-                    <flux:table.cell>{{ $order->user->name }}</flux:table.cell>
+                    <flux:table.cell>
+                        {{ $order->user?->name }}
+                        @if ($order->waiter && $order->waiter_id !== $order->user_id)<div class="text-xs text-zinc-500">Service : {{ $order->waiter->name }}</div>@endif
+                    </flux:table.cell>
                     <flux:table.cell><flux:badge size="sm" :color="$order->status->color()">{{ $order->status->label() }}</flux:badge></flux:table.cell>
                     <flux:table.cell><flux:badge size="sm" :color="$order->payment_status->color()">{{ $order->payment_status->label() }}</flux:badge></flux:table.cell>
                     <flux:table.cell align="end" class="font-semibold">{{ money($order->total) }}</flux:table.cell>

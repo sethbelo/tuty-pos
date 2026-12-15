@@ -67,3 +67,67 @@ export function resolveChartColors(value, tokens) {
 }
 
 window.TutyCharts = { chartTheme, resolveChartColors };
+
+/*
+ * Alertes du service (écran serveur et écran cuisine) : bip, vibration et
+ * notification système quand la page est ouverte, même en arrière-plan.
+ * Chaque bon n'est signalé qu'une fois par appareil (mémoire locale).
+ */
+let audioContext;
+
+function beep(times = 2) {
+    try {
+        audioContext ??= new (window.AudioContext || window.webkitAudioContext)();
+        for (let i = 0; i < times; i++) {
+            const osc = audioContext.createOscillator();
+            const gain = audioContext.createGain();
+            const start = audioContext.currentTime + i * 0.28;
+            osc.type = 'sine';
+            osc.frequency.value = 880;
+            gain.gain.setValueAtTime(0.0001, start);
+            gain.gain.exponentialRampToValueAtTime(0.3, start + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.22);
+            osc.connect(gain).connect(audioContext.destination);
+            osc.start(start);
+            osc.stop(start + 0.24);
+        }
+    } catch {}
+}
+
+function notify(title, body, tag) {
+    navigator.vibrate?.([200, 100, 200]);
+    if ('Notification' in window && Notification.permission === 'granted') {
+        try {
+            new Notification(title, { body, tag, icon: '/favicon.svg', renotify: true });
+        } catch {}
+    }
+}
+
+/** Renvoie les identifiants pas encore signalés sur cet appareil, et les mémorise. */
+function fresh(storeKey, ids) {
+    let seen = [];
+    try {
+        seen = JSON.parse(localStorage.getItem(storeKey) || '[]');
+    } catch {}
+    const news = ids.filter((id) => !seen.includes(id));
+    if (news.length) {
+        try {
+            localStorage.setItem(storeKey, JSON.stringify([...seen, ...news].slice(-300)));
+        } catch {}
+    }
+    return news;
+}
+
+window.TutyService = {
+    beep,
+    notify,
+    fresh,
+    canNotify: () => 'Notification' in window,
+    permission: () => ('Notification' in window ? Notification.permission : 'unsupported'),
+    async ask() {
+        if (!('Notification' in window)) return 'unsupported';
+        const result = await Notification.requestPermission();
+        beep(1);
+        return result;
+    },
+};

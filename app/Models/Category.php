@@ -11,7 +11,12 @@ class Category extends Model
 {
     use BelongsToEstablishment, HasFactory;
 
-    protected $fillable = ['establishment_id', 'name', 'color', 'position'];
+    protected $fillable = ['establishment_id', 'name', 'color', 'sends_to_kitchen', 'position'];
+
+    protected function casts(): array
+    {
+        return ['sends_to_kitchen' => 'boolean'];
+    }
 
     public function products(): HasMany
     {

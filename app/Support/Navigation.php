@@ -24,6 +24,10 @@ class Navigation
                 ['papi-tasks', 'pos.orders', 'Commandes du jour', ['pos.orders']],
                 ['papi-piggy-bank', 'pos.session', 'Session de caisse', ['pos.session']],
             ],
+            'Service' => array_values(array_filter([
+                $user->canUseWaiterScreen() ? ['papi-chair', 'service.waiter', 'Écran serveurs', ['service.waiter']] : null,
+                $user->canUseKitchenScreen() ? ['papi-cutlery', 'service.kitchen', 'Écran cuisine', ['service.kitchen']] : null,
+            ])),
         ];
 
         if ($user->hasRole(Role::Manager)) {
@@ -45,7 +49,7 @@ class Navigation
             ['papi-gears', 'settings', 'Paramètres', ['settings']],
         ];
 
-        return $nav;
+        return array_filter($nav);
     }
 
     /** Titre de la page courante, d'après le menu (repli : null). */

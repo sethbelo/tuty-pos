@@ -18,12 +18,23 @@ class Sales extends Component
 {
     use WithPagination;
 
-    #[Url] public string $from = '';
-    #[Url] public string $to = '';
-    #[Url] public string $status = '';
-    #[Url] public string $payment = '';
-    #[Url] public string $cashier = '';
-    #[Url] public string $search = '';
+    #[Url]
+    public string $from = '';
+
+    #[Url]
+    public string $to = '';
+
+    #[Url]
+    public string $status = '';
+
+    #[Url]
+    public string $payment = '';
+
+    #[Url]
+    public string $cashier = '';
+
+    #[Url]
+    public string $search = '';
 
     public function mount(): void
     {
@@ -47,12 +58,12 @@ class Sales extends Component
     public static function query(array $f)
     {
         return Order::query()
-            ->with(['table.room', 'user'])
+            ->with(['table.room', 'user', 'waiter'])
             ->when($f['from'] ?? null, fn ($q, $v) => $q->where('created_at', '>=', $v.' 00:00:00'))
             ->when($f['to'] ?? null, fn ($q, $v) => $q->where('created_at', '<=', $v.' 23:59:59'))
             ->when($f['status'] ?? null, fn ($q, $v) => $q->where('status', $v))
             ->when($f['payment'] ?? null, fn ($q, $v) => $q->where('payment_status', $v))
-            ->when($f['cashier'] ?? null, fn ($q, $v) => $q->where('user_id', $v))
+            ->when($f['cashier'] ?? null, fn ($q, $v) => $q->where(fn ($q) => $q->where('user_id', $v)->orWhere('waiter_id', $v)))
             ->when($f['search'] ?? null, fn ($q, $v) => $q->where(fn ($q) => $q
                 ->where('number', (int) preg_replace('/\D/', '', $v) ?: -1)
                 ->orWhere('customer_name', 'like', "%$v%")));

@@ -4,14 +4,32 @@ use App\Http\Controllers\PrintController;
 use App\Livewire\Actions\Logout;
 use App\Livewire\Manager;
 use App\Livewire\Pos;
+use App\Livewire\Service;
 use App\Livewire\Settings;
+use App\Models\Establishment;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return auth()->check() ? redirect(auth()->user()->homeRoute()) : view('welcome');
 })->name('home');
 
+// Connexion du personnel de service par code PIN, sur un appareil de l'établissement.
+Route::livewire('service/code/{establishment:slug}', Service\PinLogin::class)->name('service.pin');
+
 Route::middleware(['auth', 'active'])->group(function () {
+    // Écrans de service : serveurs et serveuses, cuisine.
+    Route::livewire('service/salle', Service\Waiter::class)->name('service.waiter');
+    Route::livewire('service/cuisine', Service\Kitchen::class)->name('service.kitchen');
+    Route::post('service/quitter', function () {
+        $device = session('service_device');
+        auth()->logout();
+        session()->invalidate();
+        session()->regenerateToken();
+        $establishment = $device ? Establishment::find($device) : null;
+
+        return redirect($establishment ? route('service.pin', $establishment->slug) : '/');
+    })->name('service.leave');
+
     Route::get('dashboard', fn () => redirect(auth()->user()->homeRoute()))->name('dashboard');
     // Paramètres à onglets (?onglet=devise, utilisateurs, apparence…).
     Route::livewire('parametres', Settings\Index::class)->name('settings');

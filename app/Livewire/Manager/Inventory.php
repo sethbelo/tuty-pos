@@ -20,27 +20,47 @@ class Inventory extends Component
 {
     use WithPagination;
 
-    #[Url] public string $search = '';
-    #[Url] public string $category = '';
-    #[Url] public bool $lowOnly = false;
+    #[Url]
+    public string $search = '';
+
+    #[Url]
+    public string $category = '';
+
+    #[Url]
+    public bool $lowOnly = false;
 
     // Formulaire produit
     public ?int $editingId = null;
+
     public string $name = '';
+
     public ?string $sku = null;
+
+    public ?string $barcode = null;
+
     public ?string $category_id = null;
+
     public string $price = '';
+
     public string $cost = '0';
+
     public string $unit = 'unité';
+
     public bool $track_stock = true;
+
     public string $stock_quantity = '0';
+
     public string $alert_threshold = '0';
+
     public bool $is_active = true;
 
     // Mouvement de stock
     public ?int $movementProductId = null;
+
     public string $movementType = 'in';
+
     public string $movementQty = '';
+
     public ?string $movementReason = null;
 
     public function updated($property): void
@@ -63,7 +83,7 @@ class Inventory extends Component
         $p = Product::findOrFail($id);
         $this->editingId = $p->id;
         $this->fill([
-            'name' => $p->name, 'sku' => $p->sku, 'category_id' => $p->category_id ? (string) $p->category_id : null,
+            'name' => $p->name, 'sku' => $p->sku, 'barcode' => $p->barcode, 'category_id' => $p->category_id ? (string) $p->category_id : null,
             'price' => (string) (float) $p->price, 'cost' => (string) (float) $p->cost, 'unit' => $p->unit,
             'track_stock' => $p->track_stock, 'stock_quantity' => (string) (float) $p->stock_quantity,
             'alert_threshold' => (string) (float) $p->alert_threshold, 'is_active' => $p->is_active,
@@ -78,6 +98,7 @@ class Inventory extends Component
         $data = $this->validate([
             'name' => ['required', 'string', 'max:255'],
             'sku' => ['nullable', 'string', 'max:64'],
+            'barcode' => ['nullable', 'string', 'max:64', Rule::unique('products', 'barcode')->where('establishment_id', auth()->user()->establishment_id)->ignore($this->editingId)],
             'category_id' => ['nullable', Rule::exists('categories', 'id')->where('establishment_id', auth()->user()->establishment_id)],
             'price' => ['required', 'numeric', 'min:0'],
             'cost' => ['nullable', 'numeric', 'min:0'],
@@ -86,7 +107,7 @@ class Inventory extends Component
             'stock_quantity' => ['nullable', 'numeric'],
             'alert_threshold' => ['nullable', 'numeric', 'min:0'],
             'is_active' => ['boolean'],
-        ], [], ['name' => 'nom', 'price' => 'prix de vente', 'cost' => 'coût d\'achat', 'unit' => 'unité', 'category_id' => 'catégorie']);
+        ], [], ['barcode' => 'code-barres', 'name' => 'nom', 'price' => 'prix de vente', 'cost' => 'coût d\'achat', 'unit' => 'unité', 'category_id' => 'catégorie']);
 
         $data['category_id'] = $data['category_id'] ?: null;
         $data['cost'] = $data['cost'] ?: 0;
@@ -152,14 +173,14 @@ class Inventory extends Component
 
     private function resetForm(): void
     {
-        $this->reset(['editingId', 'name', 'sku', 'category_id', 'price', 'cost', 'unit', 'track_stock', 'stock_quantity', 'alert_threshold', 'is_active']);
+        $this->reset(['editingId', 'name', 'sku', 'barcode', 'category_id', 'price', 'cost', 'unit', 'track_stock', 'stock_quantity', 'alert_threshold', 'is_active']);
         $this->resetValidation();
     }
 
     public function render()
     {
         $query = Product::with('category')
-            ->when($this->search, fn ($q, $v) => $q->where(fn ($q) => $q->where('name', 'like', "%$v%")->orWhere('sku', 'like', "%$v%")))
+            ->when($this->search, fn ($q, $v) => $q->where(fn ($q) => $q->where('name', 'like', "%$v%")->orWhere('sku', 'like', "%$v%")->orWhere('barcode', $v)))
             ->when($this->category, fn ($q, $v) => $q->where('category_id', $v))
             ->when($this->lowOnly, fn ($q) => $q->lowStock());
 

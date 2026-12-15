@@ -76,6 +76,12 @@ class DemoSeeder extends Seeder
         ExchangeRate::create(['establishment_id' => $demo->id, 'user_id' => $admin->id, 'base' => 'USD', 'quote' => 'CDF', 'rate' => 2850, 'source' => 'manual']);
         $cashier2 = User::create(['establishment_id' => $demo->id, 'name' => 'Junior Tshibanda', 'email' => 'caisse2@tuty.test', 'password' => $password, 'role' => Role::Cashier, 'email_verified_at' => now()]);
 
+        // Personnel de service : connexion par code PIN sur /service/code/le-baobab.
+        $waiter = User::create(['establishment_id' => $demo->id, 'name' => 'Sarah Mukendi', 'password' => $password, 'role' => Role::Waiter, 'job_title' => 'Serveuse']);
+        $waiter->forceFill(['pin_hash' => User::pinFingerprint($demo->id, '123456')])->save();
+        $cook = User::create(['establishment_id' => $demo->id, 'name' => 'Cuisine Baobab', 'password' => $password, 'role' => Role::Kitchen, 'job_title' => 'Chef de cuisine']);
+        $cook->forceFill(['pin_hash' => User::pinFingerprint($demo->id, '654321')])->save();
+
         $catalog = [
             ['Entrées', 'lime', [['Salade avocat', 6000], ['Soupe de légumes', 5000], ['Beignets haricots', 4000]]],
             ['Plats', 'orange', [['Poulet mayo', 15000], ['Poisson braisé', 18000], ['Liboké de poisson', 20000], ['Pondu & riz', 9000], ['Moambe poulet', 16000]]],
@@ -90,7 +96,10 @@ class DemoSeeder extends Seeder
 
         $products = [];
         foreach ($catalog as $i => [$catName, $color, $items]) {
-            $category = Category::create(['establishment_id' => $demo->id, 'name' => $catName, 'color' => $color, 'position' => $i]);
+            $category = Category::create([
+                'establishment_id' => $demo->id, 'name' => $catName, 'color' => $color, 'position' => $i,
+                'sends_to_kitchen' => in_array($catName, ['Entrées', 'Plats', 'Grillades', 'Accompagnements', 'Desserts'], true),
+            ]);
             foreach ($items as [$name, $price]) {
                 $isDrink = in_array($catName, ['Boissons fraîches', 'Bières', 'Vins & spiritueux']);
                 $products[] = Product::create([
@@ -98,6 +107,8 @@ class DemoSeeder extends Seeder
                     'category_id' => $category->id,
                     'name' => $name,
                     'sku' => strtoupper(substr(preg_replace('/[^A-Za-z]/', '', iconv('UTF-8', 'ASCII//TRANSLIT', $name)), 0, 4)).'-'.(count($products) + 1),
+                    // Codes-barres EAN-13 fictifs pour les boissons (scan à la douchette).
+                    'barcode' => $isDrink ? '200000'.str_pad((string) (count($products) + 1), 6, '0', STR_PAD_LEFT).'0' : null,
                     'price' => $price,
                     'cost' => round($price * ($isDrink ? 0.55 : 0.35), -2),
                     'unit' => $isDrink ? 'bouteille' : 'portion',
@@ -128,7 +139,7 @@ class DemoSeeder extends Seeder
         // Personnel affecté aux zones : serveurs du personnel et prestataires sans compte.
         ZoneAssignment::create(['establishment_id' => $demo->id, 'room_id' => $rooms[0]->id, 'user_id' => $cashier->id, 'kind' => AssignmentKind::Waiter, 'shift' => 'Midi']);
         ZoneAssignment::create(['establishment_id' => $demo->id, 'room_id' => $rooms[0]->id, 'user_id' => $cashier2->id, 'kind' => AssignmentKind::Waiter, 'shift' => 'Soir']);
-        ZoneAssignment::create(['establishment_id' => $demo->id, 'room_id' => $rooms[1]->id, 'name' => 'Sarah Mukendi', 'phone' => '+243 81 000 0000', 'kind' => AssignmentKind::Waiter, 'shift' => 'Soir']);
+        ZoneAssignment::create(['establishment_id' => $demo->id, 'room_id' => $rooms[1]->id, 'user_id' => $waiter->id, 'kind' => AssignmentKind::Waiter, 'shift' => 'Soir']);
         ZoneAssignment::create(['establishment_id' => $demo->id, 'room_id' => $rooms[2]->id, 'name' => 'Dieudonné Kasongo', 'company' => 'Élite Service', 'kind' => AssignmentKind::Contractor, 'shift' => 'Week-end']);
 
         $this->seedHistory($demo, [$cashier, $cashier2, $manager], $products, $tables);

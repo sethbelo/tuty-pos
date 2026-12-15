@@ -2,17 +2,21 @@
 
 namespace App\Livewire\Pos;
 
+use App\Enums\KitchenStatus;
 use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Enums\PaymentMethod;
 use App\Enums\Permission;
 use App\Models\Category;
 use App\Models\DiningTable;
+use App\Models\KitchenTicket;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\Room;
+use App\Services\KitchenService;
 use App\Services\OrderService;
+use App\Support\ScanCode;
 use Flux\Flux;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
@@ -66,7 +70,7 @@ class Terminal extends Component
     public function order(): ?Order
     {
         return $this->orderId
-            ? Order::with(['items' => fn ($q) => $q->orderBy('id'), 'table.room', 'payments'])->find($this->orderId)
+            ? Order::with(['items' => fn ($q) => $q->orderBy('id')->with('product.category'), 'table.room', 'payments', 'waiter', 'kitchenTickets'])->find($this->orderId)
             : null;
     }
 
@@ -106,7 +110,7 @@ class Terminal extends Component
     public function openOrders()
     {
         return Order::where('status', OrderStatus::Open)
-            ->with(['table.room', 'user'])
+            ->with(['table.room', 'user', 'waiter', 'kitchenTickets'])
             ->withCount('items')
             ->latest()
             ->get();
@@ -144,7 +148,7 @@ class Terminal extends Component
 
     public function showPanel(string $panel): void
     {
-        $this->panel = in_array($panel, ['cart', 'orders', 'tables'], true) ? $panel : 'cart';
+        $this->panel = in_array($panel, ['cart', 'orders', 'kitchen', 'tables'], true) ? $panel : 'cart';
     }
 
     public function setZone(?int $zoneId): void
@@ -188,6 +192,69 @@ class Terminal extends Component
         $this->orderId = Order::where('status', OrderStatus::Open)->findOrFail($id)->id;
         $this->resetPayment();
         $this->panel = 'cart';
+    }
+
+    /** Bons de cuisine du jour encore en cours, puis les derniers terminés. */
+    #[Computed]
+    public function kitchenTickets()
+    {
+        return KitchenTicket::with(['order.table.room', 'waiter', 'items'])
+            ->where(fn ($q) => $q->whereIn('status', KitchenStatus::active())->orWhere('updated_at', '>=', now()->subHour()))
+            ->whereDate('created_at', today())
+            ->orderByRaw("CASE status WHEN 'ready' THEN 0 WHEN 'pending' THEN 1 WHEN 'preparing' THEN 2 ELSE 3 END")
+            ->latest('id')
+            ->limit(40)
+            ->get();
+    }
+
+    /** Articles « cuisine » de la commande pas encore envoyés. */
+    #[Computed]
+    public function unsentKitchen(): float
+    {
+        return $this->order
+            ? (float) $this->order->items->filter(fn ($i) => $i->product?->category?->sends_to_kitchen)->sum(fn ($i) => $i->unsentQuantity())
+            : 0;
+    }
+
+    /** Code lu par une douchette, un QR code ou la caméra : l'article correspondant va au panier. */
+    public function scan(string $code, OrderService $orders): void
+    {
+        $product = ScanCode::findProduct($code);
+        $this->search = '';
+
+        if (! $product) {
+            Flux::toast('Aucun article ne correspond au code « '.ScanCode::normalize($code).' ».', variant: 'danger');
+
+            return;
+        }
+
+        $this->addProduct($product->id, $orders);
+        $this->panel = 'cart';
+        Flux::toast($product->name.' ajouté au panier.', variant: 'success', duration: 1500);
+    }
+
+    /** Envoie en cuisine les articles « cuisine » pas encore envoyés. */
+    public function sendToKitchen(KitchenService $kitchen): void
+    {
+        if (! $this->order) {
+            return;
+        }
+        $ticket = null;
+        $this->guard(function () use ($kitchen, &$ticket) {
+            $ticket = $kitchen->send($this->order, auth()->user());
+        });
+        unset($this->kitchenTickets, $this->unsentKitchen);
+
+        $ticket
+            ? Flux::toast($ticket->reference().' envoyé en cuisine.', variant: 'success')
+            : Flux::toast('Rien de nouveau à envoyer en cuisine.');
+    }
+
+    /** Le plat prêt a été servi. */
+    public function markServed(int $ticketId, KitchenService $kitchen): void
+    {
+        $this->guard(fn () => $kitchen->served(KitchenTicket::findOrFail($ticketId), auth()->user()));
+        unset($this->kitchenTickets);
     }
 
     public function addProduct(int $productId, OrderService $orders): void
@@ -259,6 +326,11 @@ class Terminal extends Component
             Flux::toast('Ouvrez une session de caisse avant d\'encaisser.', variant: 'warning');
 
             return;
+        }
+        // Les plats pas encore partis en cuisine y sont envoyés avant l'encaissement.
+        if ($this->unsentKitchen > 0) {
+            app(KitchenService::class)->send($this->order, auth()->user());
+            unset($this->order, $this->unsentKitchen, $this->kitchenTickets);
         }
         $this->payMethod = 'cash';
         $this->payCurrency = 'main';

@@ -62,6 +62,7 @@ enum Permission: string
             Role::Admin => self::values(),
             Role::Manager => self::values(except: [self::SettingsManage]),
             Role::Cashier => self::values(only: [self::PosDiscount, self::PosCancel, self::PosOnAccount, self::PosForeignCurrency]),
+            Role::Waiter, Role::Kitchen => [],
         };
     }
 

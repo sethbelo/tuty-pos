@@ -14,7 +14,7 @@ class Product extends Model
     use BelongsToEstablishment, HasFactory;
 
     protected $fillable = [
-        'establishment_id', 'category_id', 'name', 'sku', 'price', 'cost', 'unit',
+        'establishment_id', 'category_id', 'name', 'sku', 'barcode', 'price', 'cost', 'unit',
         'track_stock', 'stock_quantity', 'alert_threshold', 'is_active',
     ];
 
