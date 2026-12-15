@@ -68,6 +68,19 @@ Sur un appareil partagé, les notifications suivent la personne connectée. « C
 
 Si vous remplacez les clés, chaque appareil doit réactiver ses notifications.
 
+## API de la caisse mobile (`/api/v1`)
+
+L'application Flutter (dépôt séparé `Tuty_mobile`) utilise cette API. Authentification par jeton Sanctum : `Authorization: Bearer <jeton>`.
+
+- `POST auth/login` (e-mail, mot de passe, nom de l'appareil) ou `POST auth/pin` (identifiant de l'établissement, code PIN) : renvoie le jeton, la personne, l'établissement et la session de caisse. Ces routes sont réservées au personnel de caisse et limitées à 5 essais par minute.
+- `GET me`, `POST auth/logout`.
+- `GET catalog`, `GET catalog/scan?code=…`, `GET floor`.
+- `GET|POST cash-session`, `POST cash-session/close`.
+- `GET orders?scope=open|today`, `POST orders` (table facultative), `GET orders/{id}`.
+- Sur une commande : `POST|PATCH|DELETE orders/{id}/items…`, `PATCH …/guests`, `POST …/discount`, `POST …/kitchen`, `POST …/payments`, `POST …/cancel`.
+
+L'API applique les mêmes règles que la caisse web : isolation par établissement, permissions (remise, annulation, devise secondaire) et session de caisse obligatoire pour encaisser.
+
 ## Impression
 `/imprimer/...` : reçu, bon de commande, reçu de paiement, clôture de caisse, ventes, paiements, inventaire, mouvements, statistiques. Formats 58 mm, 80 mm et A4 (`?format=58|80|a4`). Factures (`/imprimer/facture/{commande}`) et devis (`/imprimer/devis/{commande}`) en A4. Logo, en-tête, pied de page, mentions et numérotation se règlent dans **Paramètres › Reçus, factures & devis**.
 
