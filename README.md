@@ -55,6 +55,19 @@ Page à onglets ; chacun n'apparaît qu'avec la permission correspondante (`?ong
 
 Le taux des établissements en mode automatique est mis à jour chaque jour à 7 h par `php artisan tuty:taux-de-change`. Il faut que le planificateur tourne : `php artisan schedule:work`, ou une tâche cron qui lance `schedule:run`.
 
+## Notifications push (cuisine et serveurs)
+
+La cuisine reçoit une notification à chaque nouveau bon. Le serveur ou la serveuse reçoit une notification quand son bon est prêt ou refusé. Les notifications arrivent même quand l'application est fermée.
+
+1. Créez les clés une fois par installation : `php artisan push:keys`. Les clés sont écrites dans `.env` sous `WEBPUSH_PUBLIC_KEY` et `WEBPUSH_PRIVATE_KEY`.
+2. Sur chaque appareil, cliquez sur « Activer les notifications » en haut de l'écran cuisine ou de l'écran salle.
+
+Les notifications ne fonctionnent qu'en HTTPS ou sur `localhost`. Elles marchent sur Chrome, Edge et Firefox (ordinateur et Android). Sur iPhone et iPad, Apple ne les autorise que pour une application installée sur l'écran d'accueil, ce que TUTY POS ne propose pas encore.
+
+Sur un appareil partagé, les notifications suivent la personne connectée. « Changer d'utilisateur » les coupe pour la personne qui s'en va.
+
+Si vous remplacez les clés, chaque appareil doit réactiver ses notifications.
+
 ## Impression
 `/imprimer/...` : reçu, bon de commande, reçu de paiement, clôture de caisse, ventes, paiements, inventaire, mouvements, statistiques. Formats 58 mm, 80 mm et A4 (`?format=58|80|a4`). Factures (`/imprimer/facture/{commande}`) et devis (`/imprimer/devis/{commande}`) en A4. Logo, en-tête, pied de page, mentions et numérotation se règlent dans **Paramètres › Reçus, factures & devis**.
 

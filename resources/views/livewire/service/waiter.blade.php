@@ -19,7 +19,7 @@
     }"
     x-init="check(@js($readyIds)); $wire.$watch('readyIds', ids => check(ids))"
 >
-    <x-service-header title="Service en salle">
+    <x-service-header title="Service en salle" push="waiter">
         @if ($ready->isNotEmpty())
             <button type="button" wire:click="show('suivi')" class="flex animate-pulse items-center gap-1.5 rounded-full bg-emerald-500 px-3 py-1 text-xs font-semibold text-white">
                 <flux:icon.bell class="size-4" /> {{ $ready->count() }} prête(s)

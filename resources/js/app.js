@@ -131,3 +131,108 @@ window.TutyService = {
         return result;
     },
 };
+
+/*
+ * Notifications push : alertes même quand l'application est fermée.
+ * L'appareil s'abonne depuis l'écran cuisine ou salle ; sur un appareil partagé,
+ * l'abonnement est réattribué à la personne connectée à chaque ouverture.
+ */
+const pushMeta = (name) => document.querySelector(`meta[name="${name}"]`)?.content || '';
+
+function urlBase64ToUint8Array(base64) {
+    const padding = '='.repeat((4 - (base64.length % 4)) % 4);
+    const raw = atob((base64 + padding).replace(/-/g, '+').replace(/_/g, '/'));
+    return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
+}
+
+async function pushRequest(method, body) {
+    const response = await fetch(pushMeta('tuty-push-url'), {
+        method,
+        credentials: 'same-origin',
+        headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            'X-CSRF-TOKEN': pushMeta('csrf-token'),
+        },
+        body: JSON.stringify(body),
+    });
+    if (!response.ok) throw new Error('push ' + response.status);
+}
+
+function subscriptionBody(subscription, context) {
+    const json = subscription.toJSON();
+    const encodings = window.PushManager?.supportedContentEncodings || ['aes128gcm'];
+    return {
+        context,
+        endpoint: json.endpoint,
+        keys: json.keys,
+        contentEncoding: encodings.includes('aes128gcm') ? 'aes128gcm' : encodings[0],
+    };
+}
+
+async function pushRegistration() {
+    return navigator.serviceWorker.register(pushMeta('tuty-sw-url'), { scope: pushMeta('tuty-sw-scope') || undefined });
+}
+
+window.TutyPush = {
+    supported() {
+        return (
+            !!pushMeta('tuty-vapid') &&
+            window.isSecureContext &&
+            'serviceWorker' in navigator &&
+            'PushManager' in window &&
+            'Notification' in window
+        );
+    },
+
+    /** on | off | denied | unsupported — et resynchronise l'abonnement de cet appareil. */
+    async state(context) {
+        if (!this.supported()) return 'unsupported';
+        if (Notification.permission === 'denied') return 'denied';
+        try {
+            const registration = await navigator.serviceWorker.getRegistration(pushMeta('tuty-sw-scope') || undefined);
+            const subscription = await registration?.pushManager.getSubscription();
+            if (!subscription || Notification.permission !== 'granted') return 'off';
+            await pushRequest('POST', subscriptionBody(subscription, context));
+            return 'on';
+        } catch {
+            return 'off';
+        }
+    },
+
+    async enable(context) {
+        if (!this.supported()) {
+            return window.TutyService.ask();
+        }
+        const permission = await Notification.requestPermission();
+        if (permission !== 'granted') return permission === 'denied' ? 'denied' : 'off';
+        try {
+            const registration = await pushRegistration();
+            await navigator.serviceWorker.ready;
+            const subscription =
+                (await registration.pushManager.getSubscription()) ||
+                (await registration.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey: urlBase64ToUint8Array(pushMeta('tuty-vapid')),
+                }));
+            await pushRequest('POST', subscriptionBody(subscription, context));
+            beep(1);
+            return 'on';
+        } catch (error) {
+            console.warn('Notifications push indisponibles', error);
+            return 'off';
+        }
+    },
+
+    async disable() {
+        try {
+            const registration = await navigator.serviceWorker.getRegistration(pushMeta('tuty-sw-scope') || undefined);
+            const subscription = await registration?.pushManager.getSubscription();
+            if (subscription) {
+                await pushRequest('DELETE', { endpoint: subscription.endpoint });
+                await subscription.unsubscribe();
+            }
+        } catch {}
+        return 'off';
+    },
+};

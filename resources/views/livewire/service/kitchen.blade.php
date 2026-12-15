@@ -13,7 +13,7 @@
     }"
     x-init="check(@js($pendingIds)); $wire.$watch('pendingIds', ids => check(ids))"
 >
-    <x-service-header title="Cuisine">
+    <x-service-header title="Cuisine" push="kitchen">
         <div class="hidden items-center gap-1 rounded-lg bg-zinc-100 p-1 sm:flex dark:bg-zinc-800" role="tablist" aria-label="Vue">
             @foreach (['board' => 'En cours', 'history' => 'Historique'] as $key => $label)
                 <button type="button" role="tab" aria-selected="{{ $view === $key ? 'true' : 'false' }}" wire:click="show('{{ $key }}')"

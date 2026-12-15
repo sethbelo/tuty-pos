@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\KitchenStatus;
 use App\Enums\OrderStatus;
+use App\Jobs\SendKitchenPush;
 use App\Models\Establishment;
 use App\Models\KitchenTicket;
 use App\Models\Order;
@@ -59,6 +60,8 @@ class KitchenService
                 $item->update(['sent_quantity' => $item->quantity]);
             }
 
+            SendKitchenPush::dispatchAfterResponse($ticket->id, SendKitchenPush::NEW);
+
             return $ticket;
         });
     }
@@ -85,7 +88,10 @@ class KitchenService
             $extra['accepted_at'] = now();
         }
 
-        return $this->move($ticket, [KitchenStatus::Pending, KitchenStatus::Preparing], KitchenStatus::Ready, $by, $extra);
+        $this->move($ticket, [KitchenStatus::Pending, KitchenStatus::Preparing], KitchenStatus::Ready, $by, $extra);
+        SendKitchenPush::dispatchAfterResponse($ticket->id, SendKitchenPush::READY);
+
+        return $ticket;
     }
 
     /** Le plat a été servi ou remis au client. */
@@ -106,6 +112,8 @@ class KitchenService
                 $item = $line->order_item_id ? $ticket->order->items()->find($line->order_item_id) : null;
                 $item?->update(['sent_quantity' => max(0, (float) $item->sent_quantity - (float) $line->quantity)]);
             }
+
+            SendKitchenPush::dispatchAfterResponse($ticket->id, SendKitchenPush::REJECTED);
 
             return $ticket;
         });

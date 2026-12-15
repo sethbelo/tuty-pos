@@ -20,6 +20,13 @@
         })();
     </script>
     @include('partials.head')
+    @if ($user && \App\Services\PushNotifier::enabled())
+        {{-- Notifications push : clé publique VAPID, abonnement et service worker. --}}
+        <meta name="tuty-vapid" content="{{ config('webpush.public_key') }}">
+        <meta name="tuty-push-url" content="{{ route('service.push.store') }}">
+        <meta name="tuty-sw-url" content="{{ asset('sw.js') }}">
+        <meta name="tuty-sw-scope" content="{{ rtrim(parse_url(url('/'), PHP_URL_PATH) ?? '', '/') }}/">
+    @endif
 </head>
 <body class="min-h-dvh bg-zinc-100 lg:h-dvh lg:overflow-hidden font-sans antialiased dark:bg-zinc-900">
     {{ $slot }}

@@ -4,8 +4,10 @@ namespace App\Providers;
 
 use App\Enums\Permission;
 use App\Models\User;
+use GuzzleHttp\Client;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
+use Minishlink\WebPush\WebPush;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -14,7 +16,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Client Web Push signé avec les clés VAPID (config/webpush.php).
+        $this->app->bind(WebPush::class, fn () => new WebPush([
+            'VAPID' => [
+                'subject' => config('webpush.subject'),
+                'publicKey' => config('webpush.public_key'),
+                'privateKey' => config('webpush.private_key'),
+            ],
+        ], ['TTL' => config('webpush.ttl'), 'urgency' => 'high'], new Client(['timeout' => 10, 'connect_timeout' => 5])));
     }
 
     /**

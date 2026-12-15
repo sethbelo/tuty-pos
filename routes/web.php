@@ -1,12 +1,14 @@
 <?php
 
 use App\Http\Controllers\PrintController;
+use App\Http\Controllers\Service\PushSubscriptionController;
 use App\Livewire\Actions\Logout;
 use App\Livewire\Manager;
 use App\Livewire\Pos;
 use App\Livewire\Service;
 use App\Livewire\Settings;
 use App\Models\Establishment;
+use App\Models\PushSubscription;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -20,8 +22,15 @@ Route::middleware(['auth', 'active'])->group(function () {
     // Écrans de service : serveurs et serveuses, cuisine.
     Route::livewire('service/salle', Service\Waiter::class)->name('service.waiter');
     Route::livewire('service/cuisine', Service\Kitchen::class)->name('service.kitchen');
+    // Notifications push de cet appareil (écran cuisine ou salle).
+    Route::post('service/push', [PushSubscriptionController::class, 'store'])->middleware('throttle:30,1')->name('service.push.store');
+    Route::delete('service/push', [PushSubscriptionController::class, 'destroy'])->middleware('throttle:30,1')->name('service.push.destroy');
     Route::post('service/quitter', function () {
         $device = session('service_device');
+        // L'appareil ne reçoit plus les alertes de la personne qui s'en va.
+        if ($hash = session('push_endpoint_hash')) {
+            PushSubscription::where('endpoint_hash', $hash)->where('user_id', auth()->id())->delete();
+        }
         auth()->logout();
         session()->invalidate();
         session()->regenerateToken();
